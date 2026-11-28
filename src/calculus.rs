@@ -163,6 +163,8 @@ pub enum ProofTerm {
     SoundRoomExclusion {
         exists: Box<Self>,
         occupants: Box<Self>,
+        /// A completed event localized within the window permits alibis at that instant.
+        localized_event: Option<Box<Self>>,
         suspect: EntityRef,
         watches: Vec<Self>,
         eliminations: Vec<Self>,
@@ -382,14 +384,17 @@ impl<'a> Checker<'a> {
             CueSelector::Counter(portal) => {
                 let (room, survey) = self.room(p)?;
                 let display = survey.portals.get(portal).ok_or(E::CueUnavailable)?;
-                // One locally identifiable register per portal, including across rooms.
-                unique(
-                    self.endowment
-                        .rooms
-                        .values()
-                        .flat_map(|r| r.portals.iter())
-                        .filter(|(id, label)| *id == portal || *label == display),
-                )?;
+                // Adjacent room surveys may list the same physical portal. Its
+                // fixed register must resolve to the same pair of labels in each.
+                if self
+                    .endowment
+                    .rooms
+                    .values()
+                    .flat_map(|r| &r.portals)
+                    .any(|(id, label)| (id == portal) != (label == display))
+                {
+                    return Err(E::AmbiguousReference);
+                }
                 let face = unique(objects(p)?.iter().filter(|o| o.apparent_kind == *display))?;
                 if !(light >= INSCRIPTION_READ_LIGHT_MIN) {
                     return Err(E::CueUnavailable);
@@ -641,6 +646,7 @@ impl<'a> Checker<'a> {
             SoundRoomExclusion {
                 exists,
                 occupants,
+                localized_event,
                 suspect,
                 watches,
                 eliminations,
@@ -700,6 +706,24 @@ impl<'a> Checker<'a> {
                         return Err(E::UnmonitoredIntervalOrPortal);
                     }
                 }
+                // All alibis must exclude the SAME event. Different instants could
+                // describe different operations on the same object.
+                let mut event_time = span;
+                if let Some(proof) = localized_event {
+                    let event = self.check(proof, context)?;
+                    let F::Did(_, p, o, Aspect::Perfective, t) = event.conclusion else {
+                        return Err(E::MismatchedPremise);
+                    };
+                    if (p, o) != (pred, obj)
+                        || t != TimeSpan::at(t.start)
+                        || !span.covers(t)
+                        || self.room(self.at(t.start)?)?.0 != room
+                    {
+                        return Err(E::MismatchedPremise);
+                    }
+                    event_time = t;
+                    j.use_premise(&event);
+                }
                 let mut remaining = candidates.clone();
                 remaining.remove(suspect);
                 for term in eliminations {
@@ -714,7 +738,7 @@ impl<'a> Checker<'a> {
                             _ => return Err(E::MismatchedPremise),
                         },
                         // A point away cannot exclude an event at an unknown time in a window.
-                        F::At(other, away, t) if *away != room && t.covers(span) => *other,
+                        F::At(other, away, t) if *away != room && t.covers(event_time) => *other,
                         _ => return Err(E::MismatchedPremise),
                     };
                     if !remaining.remove(other) {

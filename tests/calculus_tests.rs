@@ -113,6 +113,7 @@ fn exclusion(watches: Vec<T>, eliminations: Vec<T>) -> T {
     T::SoundRoomExclusion {
         exists: Box::new(endpoint()),
         occupants: Box::new(leaf(0, CueSelector::Occupants)),
+        localized_event: None,
         suspect: ANNA,
         watches,
         eliminations,
@@ -438,5 +439,82 @@ fn an_explicit_ignorance_reply_uses_the_adjacent_question_and_its_own_speaker() 
     assert_eq!(
         check_proof(&log, &endowment(), &proof),
         Err(ProofError::WrongAnnouncement)
+    );
+}
+
+#[test]
+fn a_midpoint_alibi_applies_only_to_a_localized_event() {
+    let mut log = room_log();
+    if let PerceptObservation::Visual { actors, .. } = &mut log[0].observation {
+        actors.push(person(BORIS));
+    }
+    if let PerceptObservation::Visual {
+        actors,
+        transition,
+        actor_cue_index,
+        ..
+    } = &mut log[2].observation
+    {
+        actors[0].recognized_name = None;
+        *transition = VisualTransitionKind::CompletedAction {
+            predicate: Pred::Open,
+            target_kind: BOX,
+            instrument_kind: None,
+        };
+        *actor_cue_index = Some(0);
+    }
+    let alibi = F::At(BORIS, "лавка", TimeSpan::at(PerceptSeq(2)));
+    let conditional = |body| T::ImpliesIntro {
+        hypothesis: alibi.clone(),
+        body: Box::new(body),
+    };
+    let mut proof = exclusion(full_watch(), vec![T::Hypothesis(alibi.clone())]);
+    assert_eq!(
+        check_proof(&log, &endowment(), &conditional(proof.clone())),
+        Err(ProofError::MismatchedPremise)
+    );
+    if let T::SoundRoomExclusion {
+        localized_event, ..
+    } = &mut proof
+    {
+        *localized_event = Some(Box::new(leaf(2, CueSelector::Action)));
+    }
+    let result = check_proof(&log, &endowment(), &conditional(proof)).unwrap();
+    assert_eq!(
+        result.conclusion,
+        F::Implies(
+            Box::new(alibi),
+            Box::new(F::Did(
+                Some(ANNA),
+                Pred::Open,
+                BOX,
+                Aspect::Perfective,
+                window()
+            ))
+        )
+    );
+}
+
+#[test]
+fn adjacent_room_surveys_can_share_a_portal_but_cannot_alias_its_counter() {
+    let mut e = endowment();
+    e.rooms.insert(
+        "лавка",
+        RoomSurvey {
+            landmark: "часы",
+            portals: [("door", "door counter")].into(),
+            ..RoomSurvey::default()
+        },
+    );
+    let proof = watch("door", 0, 4);
+    assert!(check_proof(&room_log(), &e, &proof).is_ok());
+    e.rooms
+        .get_mut("лавка")
+        .unwrap()
+        .portals
+        .insert("hatch", "door counter");
+    assert_eq!(
+        check_proof(&room_log(), &e, &proof),
+        Err(ProofError::AmbiguousReference)
     );
 }
