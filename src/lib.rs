@@ -7,4 +7,5 @@ pub mod ledger;
 pub mod percept;
 pub mod phoneme;
 pub mod russian;
+pub mod town;
 pub mod world;
