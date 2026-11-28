@@ -23,6 +23,8 @@ use crate::phoneme::{BandAttenuation, PhonemeLattice};
 use crate::russian::ActionPredicate;
 use std::collections::BTreeMap;
 
+pub const REFERENCE_DIE: &str = "образцовая матрица";
+
 pub const FACE_RECOGNITION_CLARITY_MIN: f32 = 0.72;
 pub const LOUPE_SEAL_LIGHT_MIN: f32 = 0.55;
 pub const INSCRIPTION_READ_LIGHT_MIN: f32 = 0.45;
@@ -89,6 +91,7 @@ impl PlaceCue {
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum PitchRegister {
+    Unmeasured,
     LowBass,
     Baritone,
     TenorContralto,
@@ -98,6 +101,7 @@ pub enum PitchRegister {
 impl PitchRegister {
     pub fn ordinal_index(self) -> i32 {
         match self {
+            PitchRegister::Unmeasured => -1,
             PitchRegister::LowBass => 0,
             PitchRegister::Baritone => 1,
             PitchRegister::TenorContralto => 2,
@@ -107,6 +111,7 @@ impl PitchRegister {
 
     fn tag(self) -> u8 {
         match self {
+            PitchRegister::Unmeasured => 0,
             PitchRegister::LowBass => 1,
             PitchRegister::Baritone => 2,
             PitchRegister::TenorContralto => 3,
@@ -857,7 +862,14 @@ impl ResidentPerceptLog {
 // `AcquaintancePrior`, `TrackHypothesis`, & Pure-Fold `PrivateMemory`
 // ============================================================================
 
-/// Publicly known appearance and voice profile of a town resident.
+/// Stable, personal familiarity at genesis. An empty endowment is a newcomer.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ResidentEndowment {
+    pub acquaintances: Vec<AcquaintancePrior>,
+    pub places: Vec<&'static str>,
+}
+
+/// Familiar appearance and voice profile of a town resident.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct AcquaintancePrior {
     pub name: &'static str,
@@ -1038,6 +1050,9 @@ impl TrackHypothesis {
 }
 
 fn voice_register_likelihood(prior_reg: PitchRegister, cue: &VoiceCue) -> f32 {
+    if cue.register == PitchRegister::Unmeasured {
+        return 0.25;
+    }
     let dist = (prior_reg.ordinal_index() - cue.register.ordinal_index()).abs();
     let clarity = ((cue.snr_db + 8.0) / 24.0).clamp(0.15, 1.0);
     let sharp = match dist {
@@ -1055,7 +1070,7 @@ fn voice_register_likelihood(prior_reg: PitchRegister, cue: &VoiceCue) -> f32 {
 pub struct PrivateMemory {
     pub priors: Vec<AcquaintancePrior>,
     pub known_places: Vec<&'static str>,
-    pub official_seal_mark: Option<DieMarkId>,
+    official_seal_mark: Option<DieMarkId>,
     pub tracks: BTreeMap<MentionId, TrackHypothesis>,
     /// Maps canonical `apparent_kind` -> `(last_observed_seq, currently_expected_intact)`.
     pub expected_intact_objects: BTreeMap<&'static str, (PerceptSeq, bool)>,
@@ -1088,21 +1103,9 @@ impl PrivateMemory {
         mem
     }
 
-    pub fn from_percepts_with_context(
-        percepts: &[InhabitantPercept],
-        priors: Vec<AcquaintancePrior>,
-        known_places: Vec<&'static str>,
-        official_seal_mark: Option<DieMarkId>,
-    ) -> Self {
-        let mut mem = Self {
-            priors,
-            known_places,
-            official_seal_mark,
-            tracks: BTreeMap::new(),
-            expected_intact_objects: BTreeMap::new(),
-            mirative_surprises: BTreeMap::new(),
-            known_seal_marks: BTreeMap::new(),
-        };
+    pub fn from_endowment(percepts: &[InhabitantPercept], endowment: &ResidentEndowment) -> Self {
+        let mut mem = Self::new(endowment.acquaintances.clone());
+        mem.known_places.clone_from(&endowment.places);
         for p in percepts {
             mem.ingest(p);
         }
@@ -1128,6 +1131,9 @@ impl PrivateMemory {
     }
 
     pub fn ingest(&mut self, percept: &InhabitantPercept) {
+        if !self.known_places.contains(&percept.place_cue.archetype) {
+            self.known_places.push(percept.place_cue.archetype);
+        }
         match &percept.observation {
             PerceptObservation::Visual {
                 actors, objects, ..
@@ -1142,6 +1148,11 @@ impl PrivateMemory {
                     self.tracks.insert(mention, hyp);
                 }
                 for obj in objects {
+                    if obj.apparent_kind == REFERENCE_DIE {
+                        if let Some(ObservedSealCue::IntactWax { resolved_mark: Some(mark) }) = obj.seal {
+                            self.official_seal_mark = Some(mark);
+                        }
+                    }
                     self.update_object_intactness(percept.seq, obj);
                 }
             }
@@ -1218,7 +1229,7 @@ impl PrivateMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hash::sha256;
+    use crate::hash::digest_bytes;
     use crate::ledger::{BittingId, Custody, PlaceId, ResidentId};
     use crate::phoneme::IntonationContour;
     use crate::russian::{synthesize_russian_lattice, DialectProfile};
@@ -1243,7 +1254,7 @@ mod tests {
                 target_kind: "сундук",
                 outcome: TactileOutcome::from_mechanism_attempt(false),
             },
-            vec![EventId(sha256(b"world_a_wrong_key"))],
+            vec![EventId(digest_bytes(b"world_a_wrong_key"))],
             vec![(LedgerKey::Thing(ThingId(100)), 3)],
             1_200,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1258,7 +1269,7 @@ mod tests {
                 target_kind: "сундук",
                 outcome: TactileOutcome::from_mechanism_attempt(false),
             },
-            vec![EventId(sha256(b"world_b_jammed_chest"))],
+            vec![EventId(digest_bytes(b"world_b_jammed_chest"))],
             vec![(LedgerKey::Thing(ThingId(9999)), 17)],
             9_800,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1412,7 +1423,7 @@ mod tests {
                 },
                 actor_cue_index: Some(0),
             },
-            vec![EventId(sha256(b"dusk_carry"))],
+            vec![EventId(digest_bytes(b"dusk_carry"))],
             Vec::new(),
             5_000,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1440,7 +1451,7 @@ mod tests {
                 co_visible_actor: Some(silhouette),
                 lattice,
             },
-            vec![EventId(sha256(b"dusk_speak"))],
+            vec![EventId(digest_bytes(b"dusk_speak"))],
             Vec::new(),
             5_600,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1462,7 +1473,7 @@ mod tests {
                 transition: VisualTransitionKind::StaticPresence,
                 actor_cue_index: Some(0),
             },
-            vec![EventId(sha256(b"lantern_lit"))],
+            vec![EventId(digest_bytes(b"lantern_lit"))],
             Vec::new(),
             6_200,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1539,7 +1550,7 @@ mod tests {
                 transition: VisualTransitionKind::StaticPresence,
                 actor_cue_index: None,
             },
-            vec![EventId(sha256(b"morning_check"))],
+            vec![EventId(digest_bytes(b"morning_check"))],
             Vec::new(),
             1_000,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1580,7 +1591,7 @@ mod tests {
                 transition: VisualTransitionKind::StaticPresence,
                 actor_cue_index: None,
             },
-            vec![EventId(sha256(b"loupe_recheck"))],
+            vec![EventId(digest_bytes(b"loupe_recheck"))],
             Vec::new(),
             18_000,
             BandAttenuation::OPEN_QUIET_ROOM,

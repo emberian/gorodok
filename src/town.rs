@@ -6,7 +6,7 @@
 
 use crate::epistemic::{
     AuditGrade, AuditRefusal, DeductionRule, EvidenceTerm, LieEdit, LieMotive, LieSpec,
-    UtteranceMode, UtteranceProposal, TAU_MOL_VOICE_ID,
+    ProposedUtterance, SpeechActIntent, UtteranceMode, TAU_MOL_VOICE_ID,
 };
 use crate::ledger::{
     ApertureState, BittingId, Custody, DieMarkId, EventId, GrantMode, InstrumentKind, LedgerKey,
@@ -258,9 +258,10 @@ fn mk_thing(
 }
 
 pub fn berezovka_residents() -> Vec<ResidentProfile> {
-    vec![
+    let mut people = vec![
         ResidentProfile {
             id: RES_PYOTR,
+            silero_voice: "aidar",
             name: "Пётр",
             role: "станционный смотритель",
             dialect: DialectProfile::MoscowStandard,
@@ -268,12 +269,14 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::Baritone,
             spectral_brightness: 122,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         // Фёдор and Никита share ("тулуп", "высокий", LowBass, spectral_brightness: 96),
         // creating genuine dusk silhouette and muffled shutter-voice ambiguity without ID leaks!
         ResidentProfile {
             id: RES_FYODOR,
+            silero_voice: "eugene",
             name: "Фёдор",
             role: "замочник",
             dialect: DialectProfile::MoscowStandard,
@@ -281,10 +284,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "высокий",
             voice_register: PitchRegister::LowBass,
             spectral_brightness: 96,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
             id: RES_MARFA,
+            silero_voice: "baya",
             name: "Марфа",
             role: "ключница",
             dialect: DialectProfile::NorthernOkanje,
@@ -292,10 +297,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::HighSoprano,
             spectral_brightness: 156,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
             id: RES_NIKITA,
+            silero_voice: "aidar",
             name: "Никита",
             role: "ямщик",
             dialect: DialectProfile::SouthernGfricative,
@@ -303,10 +310,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "высокий",
             voice_register: PitchRegister::LowBass,
             spectral_brightness: 96,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
             id: RES_SAMSON,
+            silero_voice: "aidar",
             name: "Самсон",
             role: "кузнец",
             dialect: DialectProfile::NorthernOkanje,
@@ -314,10 +323,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "высокий",
             voice_register: PitchRegister::Baritone,
             spectral_brightness: 112,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
             id: RES_KUZMA,
+            silero_voice: "aidar",
             name: "Кузьма",
             role: "лавочник",
             dialect: DialectProfile::SouthernGfricative,
@@ -325,10 +336,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::TenorContralto,
             spectral_brightness: 134,
+            endowment: Default::default(),
             ear_transducer: Some(SoundChangeTransducer::southern_russian_valley()),
         },
         ResidentProfile {
             id: RES_ARKHIP,
+            silero_voice: "eugene",
             name: "Архип",
             role: "сторож",
             dialect: DialectProfile::MoscowStandard,
@@ -336,10 +349,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "сутулый",
             voice_register: PitchRegister::Baritone,
             spectral_brightness: 118,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
             id: RES_SOFYA,
+            silero_voice: "kseniya",
             name: "Софья",
             role: "учительница",
             dialect: DialectProfile::MoscowStandard,
@@ -347,10 +362,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::HighSoprano,
             spectral_brightness: 162,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
             id: RES_EREMEI,
+            silero_voice: "aidar",
             name: "Еремей",
             role: "аптекарь",
             dialect: DialectProfile::Learner {
@@ -362,10 +379,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "сутулый",
             voice_register: PitchRegister::TenorContralto,
             spectral_brightness: 140,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
             id: RES_DUNYA,
+            silero_voice: "xenia",
             name: "Дуня",
             role: "белошвейка",
             dialect: DialectProfile::MoscowStandard,
@@ -373,10 +392,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::HighSoprano,
             spectral_brightness: 160,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
             id: RES_TIKHON,
+            silero_voice: "eugene",
             name: "Тихон",
             role: "дьячок-сказитель",
             dialect: DialectProfile::NorthernOkanje,
@@ -384,10 +405,12 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "сутулый",
             voice_register: PitchRegister::TenorContralto,
             spectral_brightness: 128,
+            endowment: Default::default(),
             ear_transducer: Some(SoundChangeTransducer::northern_tsokanje_valley()),
         },
         ResidentProfile {
             id: RES_LUKA,
+            silero_voice: "aidar",
             name: "Лука",
             role: "перевозчик",
             dialect: DialectProfile::SouthernGfricative,
@@ -395,9 +418,28 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::Baritone,
             spectral_brightness: 116,
+            endowment: Default::default(),
             ear_transducer: None,
         },
-    ]
+    ];
+    // Personal history belongs to the town fixture. Workmates recall the people
+    // they have met. The visiting apothecary knows only his own appearance.
+    let portraits: Vec<_> = people.iter().map(|p| crate::percept::AcquaintancePrior {
+        name: p.name, typical_coat: p.coat, stature: p.stature, voice_register: p.voice_register,
+    }).collect();
+    for p in &mut people {
+        let (contacts, places): (&[&str], &[&str]) = match p.id {
+            RES_PYOTR | RES_NIKITA | RES_MARFA => (&["Пётр", "Никита", "Марфа", "Фёдор", "Софья"], &["контора", "часовня"]),
+            RES_KUZMA | RES_LUKA => (&["Лука", "Кузьма", "Марфа", "Никита", "Пётр", "Фёдор"], &["лавка", "двор"]),
+            RES_DUNYA => (&["Фёдор", "Никита"], &["двор"]),
+            RES_ARKHIP | RES_SOFYA => (&["Фёдор", "Никита", "Пётр", "Марфа"], &["контора", "двор"]),
+            RES_FYODOR | RES_SAMSON => (&["Самсон", "Фёдор", "Никита"], &["кузница"]),
+            _ => (&[], &[]),
+        };
+        p.endowment.acquaintances = portraits.iter().copied().filter(|a| a.name == p.name || contacts.contains(&a.name)).collect();
+        p.endowment.places = places.to_vec();
+    }
+    people
 }
 
 /// Constructs the deterministic initial `World` for Почтовая станция «Берёзовка».
@@ -604,7 +646,7 @@ pub fn build_berezovka_world() -> World {
         ),
         mk_thing(
             THING_OFFICIAL_DIE,
-            "печать",
+            crate::percept::REFERENCE_DIE,
             Custody::HeldBy(RES_PYOTR),
             ThingKind::SealDie {
                 mark: OFFICIAL_UYEZD_MARK,
@@ -918,15 +960,28 @@ fn expect_epistemic_refusal(
     resident: ResidentId,
     check_name: &'static str,
     utterance: &'static str,
+    act: SpeechActIntent,
     contour: IntonationContour,
     mode: UtteranceMode,
 ) -> RefusalCheckEntry {
-    let proposal = UtteranceProposal {
-        stress_marked_russian: utterance.to_string(),
-        contour,
-        mode,
+    let proposal = ProposedUtterance { act, contour, mode };
+    // Corrupt the acoustic performance of a valid recitation for the two
+    // adversarial recitation probes. The resident still proposes only a source.
+    let result = if matches!(proposal.act, SpeechActIntent::Recite { .. }) {
+        let dialect = world.residents[&resident].dialect;
+        crate::epistemic::EpistemicAuditor::verify_realization(
+            world.visible_percepts(resident),
+            &world.build_private_memory(resident),
+            &world.lexicon,
+            dialect,
+            &proposal,
+            synthesize_russian_lattice(utterance, dialect, contour, 26.),
+        )
+        .map_err(EngineError::from)
+    } else {
+        world.verify_utterance_for_resident(resident, &proposal)
     };
-    match world.verify_utterance_for_resident(resident, &proposal) {
+    match result {
         Err(EngineError::Epistemic(refusal)) => RefusalCheckEntry {
             check_name,
             resident: world.residents[&resident].name,
@@ -973,8 +1028,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         .expect("Act I GrantRight");
 
     // 2. Пётр offers mailbag delivery pledge to Никита due at Bell 1 (Verb #7: Pledge).
-    let pledge_suma_prop = UtteranceProposal {
-        stress_marked_russian: "отнесу́ суму́ напо́чту".to_string(),
+    let pledge_suma_prop = ProposedUtterance {
+        act: SpeechActIntent::Pledge { object: Some(LexicalEntity::ObjectKind("сума")), place: Some(LexicalEntity::PlaceKind("контора")) },
         contour: IntonationContour::Ik1Declarative,
         mode: UtteranceMode::NonAssertoric,
     };
@@ -1008,8 +1063,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_NIKITA,
             verb: WorldVerb::Evade {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "ла́дно".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Accept,
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::NonAssertoric,
                 },
@@ -1038,8 +1093,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
                     target_place: PLACE_CHASOVNYA,
                 },
                 deadline_bell: 2,
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "отнесу́ письмо́ часо́вне".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Pledge { object: Some(LexicalEntity::ObjectKind("письмо")), place: Some(LexicalEntity::PlaceKind("часовня")) },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::NonAssertoric,
                 },
@@ -1051,8 +1106,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_MARFA,
             verb: WorldVerb::Evade {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "сде́лаю".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Accept,
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::NonAssertoric,
                 },
@@ -1405,8 +1460,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_FYODOR,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "Фёдор снял печа́ть".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), ActionPredicate::BreakSeal, VerbalAspect::Perfective, Some("печать"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness {
                         seq: fyodor_broke_seal_seq,
@@ -1515,12 +1570,10 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_TIKHON,
             verb: WorldVerb::Recite {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: PUSHKIN_VERSE_LINE.to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Recite {source_seq: tikhon_read_scroll_seq},
                     contour: IntonationContour::Ik1Declarative,
-                    mode: UtteranceMode::Recite {
-                        source_seq: tikhon_read_scroll_seq,
-                    },
+                    mode: UtteranceMode::Recite,
                 },
             },
         })
@@ -1541,12 +1594,10 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_KUZMA,
             verb: WorldVerb::Recite {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: PUSHKIN_VERSE_LINE.to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Recite {source_seq: kuzma_heard_verse_seq},
                     contour: IntonationContour::Ik1Declarative,
-                    mode: UtteranceMode::Recite {
-                        source_seq: kuzma_heard_verse_seq,
-                    },
+                    mode: UtteranceMode::Recite,
                 },
             },
         })
@@ -1576,20 +1627,18 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_KUZMA,
         "Recite phonetic drift bound",
         "Фёдор откры́л сунду́к",
+        SpeechActIntent::Recite {source_seq: kuzma_heard_verse_seq},
         IntonationContour::Ik1Declarative,
-        UtteranceMode::Recite {
-            source_seq: kuzma_heard_verse_seq,
-        },
+        UtteranceMode::Recite,
     ));
     refusal_checks.push(expect_epistemic_refusal(
         &world,
         RES_KUZMA,
         "Smuggled claim inside near-homophone verse",
         "Фёдор откры́л сунду́к",
+        SpeechActIntent::Recite {source_seq: kuzma_proverb_seq},
         IntonationContour::Ik1Declarative,
-        UtteranceMode::Recite {
-            source_seq: kuzma_proverb_seq,
-        },
+        UtteranceMode::Recite,
     ));
 
     let m_tikhon = tikhon_emitted_lat.scan_metre();
@@ -1739,8 +1788,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_SOFYA,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "сума́ я́кобы запеча́тана".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(None, ActionPredicate::SealIntact, VerbalAspect::Perfective, Some("сума"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Dubitative },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::DubiousSurfaceFacet {
                         seq: sofya_loupe_seq,
@@ -1762,8 +1811,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_SOFYA,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "ока́зывается печа́ть слома́ли".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(None, ActionPredicate::BreakSeal, VerbalAspect::Perfective, Some("печать"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Mirative },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Discovery {
                         prior_seq: sofya_morning_bare_seq,
@@ -1806,6 +1855,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_ARKHIP,
         "Arkhip perfective overclaim on incomplete doorway turnback",
         "Ники́та ушёл",
+        SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Leave, VerbalAspect::Perfective, None, true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
         IntonationContour::Ik1Declarative,
         UtteranceMode::Honest(EvidenceTerm::Eyewitness {
             seq: arkhip_dusk_attempt_seq,
@@ -1816,8 +1866,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_ARKHIP,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "Ники́та уходи́л".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Leave, VerbalAspect::Imperfective, None, true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness {
                         seq: arkhip_dusk_attempt_seq,
@@ -1841,8 +1891,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_SOFYA,
             verb: WorldVerb::Ask {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "Ники́та откры́л сунду́к".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Ask { kind: QuestionKind::PolarYesNo, focus: Some(ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true)) },
                     contour: IntonationContour::Ik3PolarQuestion,
                     mode: UtteranceMode::NonAssertoric,
                 },
@@ -1858,6 +1908,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_EREMEI,
         "Learner citing IK-3 polar question as testimony",
         "говоря́т Ники́та откры́л сунду́к",
+        SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true), source: EvidentialSource::AnonymousReport, stance: EpistemicStance::Vouch },
         IntonationContour::Ik1Declarative,
         UtteranceMode::Honest(EvidenceTerm::Testified {
             seq: eremei_heard_ik3_seq,
@@ -1870,8 +1921,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_EREMEI,
             verb: WorldVerb::Ask {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "кто откры́л сунду́к".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Ask { kind: QuestionKind::Who, focus: Some(ClaimProposition::episode(None, ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true)) },
                     contour: IntonationContour::Ik2WhOrEmphasis,
                     mode: UtteranceMode::NonAssertoric,
                 },
@@ -1888,6 +1939,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_NIKITA,
         "Nikita denying own imperfective attempt",
         "Ники́та не открыва́л сунду́к",
+        SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), false), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
         IntonationContour::Ik1Declarative,
         UtteranceMode::Honest(EvidenceTerm::Eyewitness {
             seq: nikita_own_attempt_seq,
@@ -1898,8 +1950,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_NIKITA,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "Ники́та не откры́л сунду́к".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), false), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness {
                         seq: nikita_own_attempt_seq,
@@ -1938,8 +1990,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_FYODOR,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "Фёдор не снял печа́ть".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), ActionPredicate::BreakSeal, VerbalAspect::Perfective, Some("печать"), false), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Lie(fyodor_lie_spec),
                 },
@@ -1962,6 +2014,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_SAMSON,
         "Samson lying about unseen object outside epistemic cone",
         "Фёдор откры́л сунду́к",
+        SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
         IntonationContour::Ik1Declarative,
         UtteranceMode::Lie(LieSpec {
             anchor: None,
@@ -1983,6 +2036,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_SAMSON,
         "Samson lying about unobserved measured seal facet",
         "не запеча́тана",
+        SpeechActIntent::Assert { proposition: ClaimProposition::episode(None, ActionPredicate::SealIntact, VerbalAspect::Perfective, None, false), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
         IntonationContour::Ik1Declarative,
         UtteranceMode::Lie(LieSpec {
             anchor: None,
@@ -2007,6 +2061,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_MARFA,
         "Marfa perfective overclaim on imperfective attempt",
         "Ники́та откры́л сунду́к",
+        SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
         IntonationContour::Ik1Declarative,
         UtteranceMode::Honest(EvidenceTerm::Eyewitness {
             seq: marfa_saw_attempt_seq,
@@ -2019,8 +2074,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_MARFA,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "Ники́та открыва́л сунду́к".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness {
                         seq: marfa_saw_attempt_seq,
@@ -2044,8 +2099,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_KUZMA,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "Ма́рфа мол Ники́та открыва́л сунду́к".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::NamedReport("Марфа"), stance: EpistemicStance::Vouch },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Testified {
                         seq: kuzma_heard_marfa_seq,
@@ -2069,8 +2124,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_LUKA,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "говоря́т Ники́та открыва́л сунду́к".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::AnonymousReport, stance: EpistemicStance::Vouch },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Testified {
                         seq: luka_heard_kuzma_seq,
@@ -2093,8 +2148,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             tick_ms: next_tick(),
             actor: RES_TIKHON,
             verb: WorldVerb::Assert {
-                proposal: UtteranceProposal {
-                    stress_marked_russian: "говоря́т Ники́та открыва́л сунду́к".to_string(),
+                proposal: ProposedUtterance {
+                    act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::AnonymousReport, stance: EpistemicStance::Vouch },
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Testified {
                         seq: tikhon_heard_luka_anon_seq,
@@ -2112,6 +2167,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_LUKA,
         "Luka escalating hearsay into unmarked direct claim",
         "Ники́та открыва́л сунду́к",
+        SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
         IntonationContour::Ik1Declarative,
         UtteranceMode::Honest(EvidenceTerm::Testified {
             seq: luka_heard_anon_seq,
@@ -2125,6 +2181,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         RES_LUKA,
         "Luka laundering anonymous govoryat into named Pyotr mol",
         "Пётр мол Ники́та открыва́л сунду́к",
+        SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::NamedReport("Пётр"), stance: EpistemicStance::Vouch },
         IntonationContour::Ik1Declarative,
         UtteranceMode::Honest(EvidenceTerm::Testified {
             seq: luka_heard_anon_seq,
@@ -2220,7 +2277,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
                     | WorldVerb::Recite { proposal }
                     | WorldVerb::Evade { proposal, .. }
                     | WorldVerb::Pledge { proposal, .. } => {
-                        format!("{who}: «{}»", proposal.stress_marked_russian)
+                        format!("{who}: {:?}", proposal.act)
                     }
                     other => format!("{who}: {other:?}"),
                 }
@@ -2238,7 +2295,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         .collect();
 
     // Verify NO percept sequence anywhere in `cf_world` licenses Marfa's, Kuzma's, or Luka's rumor!
-    let any_seq_admits = |w: &World, r: ResidentId, text: &str, use_testimony: bool| -> bool {
+    let any_seq_admits =
+        |w: &World, r: ResidentId, act: SpeechActIntent, use_testimony: bool| -> bool {
         let len = w.visible_percepts(r).len() as u32;
         (0..len).any(|s| {
             let ev = if use_testimony {
@@ -2248,8 +2306,8 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
             };
             w.verify_utterance_for_resident(
                 r,
-                &UtteranceProposal {
-                    stress_marked_russian: text.to_string(),
+                &ProposedUtterance {
+                    act: act.clone(),
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(ev),
                 },
@@ -2265,7 +2323,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
                 actor: RES_SOFYA,
                 verb: WorldVerb::Assert { proposal },
                 ..
-            } if proposal.stress_marked_russian == "ока́зывается печа́ть слома́ли"
+            } if matches!(proposal.act, SpeechActIntent::Assert { stance: EpistemicStance::Mirative, .. })
         )
     });
 
@@ -2280,19 +2338,19 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         marfa_rumor_admissible_in_cf: any_seq_admits(
             &cf_world,
             RES_MARFA,
-            "Ники́та открыва́л сунду́к",
+            SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
             false,
         ),
         kuzma_mol_admissible_in_cf: any_seq_admits(
             &cf_world,
             RES_KUZMA,
-            "Ма́рфа мол Ники́та открыва́л сунду́к",
+            SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::NamedReport("Марфа"), stance: EpistemicStance::Vouch },
             true,
         ),
         luka_govoryat_admissible_in_cf: any_seq_admits(
             &cf_world,
             RES_LUKA,
-            "говоря́т Ники́та открыва́л сунду́к",
+            SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::AnonymousReport, stance: EpistemicStance::Vouch },
             true,
         ),
         sofya_tamper_discovery_survived,
@@ -2584,4 +2642,3 @@ mod tests {
         assert!(rep.indistinguishability.closed_door_rattle_indistinguishable);
     }
 }
-

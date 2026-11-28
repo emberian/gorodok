@@ -4,6 +4,8 @@
 //! bilateral commitment acts, unresolved acoustic mass, and Russian evidential xenomarkers
 //! (`мол`, `дескать`, `говорят`, `якобы`, `будто`, `оказывается`).
 
+mod acoustic;
+
 use crate::phoneme::{
     log_sum_exp, ArcProsody, IntonationContour, LatticeArc, LatticeNode, NodeId, Phone,
     PhonemeLattice,
@@ -611,6 +613,7 @@ pub fn synthesize_russian_lattice(
             total_frames: 2,
             snr_db,
             retained_mass: 0.05,
+            aligned_paths: false,
         };
     }
 
@@ -770,6 +773,7 @@ pub fn synthesize_russian_lattice(
         total_frames: cur_frame,
         snr_db,
         retained_mass: 1.0,
+            aligned_paths: false,
     };
     lat.normalize_locally();
     lat
@@ -836,6 +840,7 @@ pub enum ActionPredicate {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum QuestionKind {
+    Repeat,
     PolarYesNo,
     Who,
     Where,
@@ -884,6 +889,91 @@ pub enum ParsedSpeechAct {
     Accept,
     Refuse,
     Evade,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum SpeechActIntent {
+    Assert {
+        proposition: ClaimProposition,
+        source: EvidentialSource,
+        stance: EpistemicStance,
+    },
+    Ask {
+        kind: QuestionKind,
+        focus: Option<ClaimProposition>,
+    },
+    Pledge {
+        object: Option<LexicalEntity>,
+        place: Option<LexicalEntity>,
+    },
+    Accept,
+    Refuse,
+    Evade,
+    Recite {
+        source_seq: crate::percept::PerceptSeq,
+    },
+}
+
+impl ClaimProposition {
+    pub fn episode(
+        subject: Option<&'static str>,
+        predicate: ActionPredicate,
+        aspect: VerbalAspect,
+        object: Option<&'static str>,
+        polarity: bool,
+    ) -> Self {
+        Self {
+            subject: subject.map(LexicalEntity::PersonName),
+            predicate,
+            aspect,
+            object: object.map(LexicalEntity::ObjectKind),
+            instrument: None,
+            place: None,
+            polarity,
+        }
+    }
+}
+
+impl SpeechActIntent {
+    pub fn meaning(&self) -> Option<ParsedSpeechAct> {
+        Some(match self {
+            Self::Assert {
+                proposition,
+                source,
+                stance,
+            } => ParsedSpeechAct::Assert {
+                proposition: proposition.clone(),
+                source_kind: *source,
+                stance: *stance,
+                attributed_source: if let EvidentialSource::NamedReport(n) = source {
+                    Some(*n)
+                } else {
+                    None
+                },
+                evidential: match (source, stance) {
+                    (EvidentialSource::NamedReport(_), _) => EvidentialMarker::Mol,
+                    (EvidentialSource::AnonymousReport, _) => EvidentialMarker::Govoryat,
+                    (_, EpistemicStance::Mirative) => EvidentialMarker::Okazyvaetsya,
+                    (_, EpistemicStance::Dubitative) => EvidentialMarker::Yakoby,
+                    _ => EvidentialMarker::Direct,
+                },
+            },
+            Self::Ask { kind, focus } => ParsedSpeechAct::Ask {
+                kind: *kind,
+                focus: focus.clone(),
+            },
+            Self::Pledge { object, place } => ParsedSpeechAct::Pledge {
+                promisor: None,
+                action: ActionPredicate::PledgeAct,
+                object: object.clone(),
+                place: place.clone(),
+            },
+            Self::Accept => ParsedSpeechAct::Accept,
+            Self::Refuse => ParsedSpeechAct::Refuse,
+            Self::Evade => ParsedSpeechAct::Evade,
+            Self::Recite { .. } => return None,
+        })
+    }
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -982,6 +1072,7 @@ impl RussianLexicon {
         lex.add("сде́лаю", LexTokenKind::AcceptWord);
         lex.add("отка́зываюсь", LexTokenKind::RefuseWord);
         lex.add("непонесу́", LexTokenKind::RefuseWord);
+        lex.add("повтори́те", LexTokenKind::Wh(QuestionKind::Repeat));
         lex.add("кто", LexTokenKind::Wh(QuestionKind::Who));
         lex.add("где", LexTokenKind::Wh(QuestionKind::Where));
         lex.add("когда́", LexTokenKind::Wh(QuestionKind::When));
@@ -1134,6 +1225,135 @@ impl RussianLexicon {
         lex
     }
 
+    /// Inflect a semantic intent with the same town vocabulary used by the ear.
+    /// An unavailable inflection fails closed instead of dropping a referent.
+    pub fn wording(&self, act: &SpeechActIntent) -> Option<String> {
+        let find = |pred: &dyn Fn(LexTokenKind) -> bool| {
+            self.entries.iter().find(|e| pred(e.kind)).map(|e| e.orth)
+        };
+        let form = |entity: &LexicalEntity, case: u8| {
+            find(&|k| match (entity, k) {
+                (LexicalEntity::PersonName(n), LexTokenKind::Person { canon, cases })
+                | (LexicalEntity::ObjectKind(n), LexTokenKind::Object { canon, cases }) => {
+                    *n == canon && case & cases != 0
+                }
+                (LexicalEntity::PlaceKind(n), LexTokenKind::Place(p)) => *n == p,
+                _ => false,
+            })
+        };
+        let mut words = Vec::new();
+        let p = match act {
+            SpeechActIntent::Assert {
+                proposition,
+                source,
+                stance,
+            } => {
+                match source {
+                    EvidentialSource::NamedReport(s) => {
+                        words.push(form(&LexicalEntity::PersonName(s), CASE_NOM)?);
+                        words.push("мол");
+                    }
+                    EvidentialSource::AnonymousReport => words.push("говоря́т"),
+                    EvidentialSource::Direct => {}
+                }
+                match stance {
+                    EpistemicStance::Mirative => words.push("ока́зывается"),
+                    EpistemicStance::Dubitative => words.push("я́кобы"),
+                    EpistemicStance::Vouch => {}
+                }
+                Some(proposition)
+            }
+            SpeechActIntent::Ask { kind, focus } => {
+                if *kind != QuestionKind::PolarYesNo {
+                    words.push(find(&|k| matches!(k,LexTokenKind::Wh(x) if x==*kind))?);
+                }
+                focus.as_ref()
+            }
+            SpeechActIntent::Pledge { object, place } => {
+                words.push("отнесу́");
+                if let Some(o) = object {
+                    words.push(form(o, CASE_ACC)?);
+                }
+                if let Some(p) = place {
+                    match p {
+                        LexicalEntity::PlaceKind("контора") => words.push("напо́чту"),
+                        LexicalEntity::PlaceKind("часовня") => {
+                            words.push("к");
+                            words.push("часо́вне");
+                        }
+                        _ => {
+                            words.push("к");
+                            words.push(form(p, CASE_LOC)?);
+                        }
+                    }
+                }
+                None
+            }
+            SpeechActIntent::Accept => return Some("ла́дно".into()),
+            SpeechActIntent::Refuse => return Some("отка́зываюсь".into()),
+            SpeechActIntent::Evade => return Some("не зна́ю".into()),
+            SpeechActIntent::Recite { .. } => return None,
+        };
+        if let Some(p) = p {
+            if let Some(s) = &p.subject {
+                words.push(form(s, CASE_NOM)?);
+            }
+            if !p.polarity {
+                words.push("не");
+            }
+            // Who supplies a nominative subject even though its identity is open.
+            let impersonal = p.subject.is_none()
+                && !matches!(
+                    act,
+                    SpeechActIntent::Ask {
+                        kind: QuestionKind::Who,
+                        ..
+                    }
+                );
+            let verb = match (p.predicate, p.aspect, impersonal) {
+                (ActionPredicate::BreakSeal, VerbalAspect::Perfective, false) => "снял",
+                _ => find(&|k| {
+                    matches!(k,LexTokenKind::Verb{pred,aspect,impersonal_pl} if
+                    pred==p.predicate && aspect==p.aspect && impersonal==impersonal_pl)
+                })?,
+            };
+            let obj = if let Some(o) = &p.object {
+                Some(form(
+                    o,
+                    if p.predicate == ActionPredicate::SealIntact {
+                        CASE_NOM
+                    } else {
+                        CASE_ACC
+                    },
+                )?)
+            } else {
+                None
+            };
+            if impersonal {
+                if let Some(o) = obj {
+                    words.push(o);
+                }
+                words.push(verb);
+            } else {
+                words.push(verb);
+                if let Some(o) = obj {
+                    words.push(o);
+                }
+            }
+            if let Some(i) = &p.instrument {
+                words.push(form(i, CASE_INS)?);
+            }
+            if let Some(l) = &p.place {
+                words.push("в");
+                words.push(form(l, CASE_LOC)?);
+            }
+        }
+        if words.is_empty() {
+            return None;
+        }
+        Some(words.join(" "))
+    }
+
     fn add(&mut self, stress_marked: &'static str, kind: LexTokenKind) {
         let mut variants: Vec<PronVariant> = Vec::new();
         let profiles = [
@@ -1216,6 +1436,9 @@ impl RussianLexicon {
         lattice: &PhonemeLattice,
         max_hyps: usize,
     ) -> ParseDistribution {
+        if lattice.aligned_paths {
+            return self.acoustic_distribution(lattice, max_hyps);
+        }
         let n = lattice.nodes.len();
         if n < 2 {
             return ParseDistribution {
@@ -1347,7 +1570,7 @@ impl RussianLexicon {
             }
         }
 
-        let beam_k = (max_hyps * 5).max(12);
+        let beam_k = 30;
         let mut chart: Vec<Vec<(f32, Vec<usize>)>> = vec![Vec::new(); n];
         chart[0].push((0.0, Vec::new()));
 
@@ -1419,7 +1642,6 @@ impl RussianLexicon {
             .collect();
 
         raw_hyps.sort_by(|a, b| b.log_score.total_cmp(&a.log_score));
-        raw_hyps.truncate(max_hyps);
 
         let mut z_lex = f32::NEG_INFINITY;
         for h in &raw_hyps {
@@ -1432,6 +1654,7 @@ impl RussianLexicon {
         for h in &mut raw_hyps {
             h.posterior = (resolved_budget * (h.log_score - z_lex).exp()).clamp(0.0, 1.0);
         }
+        raw_hyps.truncate(max_hyps);
         let sum_post: f32 = raw_hyps.iter().map(|h| h.posterior).sum();
         let unresolved_mass = (1.0 - sum_post).clamp(0.0, 1.0);
 

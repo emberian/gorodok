@@ -24,3 +24,10 @@ A persistent place with a dozen inhabitants and a content-addressed causal event
 
 - **[`drussky`](https://github.com/emberian/drussky):** Supplies the concrete Russian audio endpoints: `ZIPA-CR-NS-Small` 50 Hz CTC phone recognition + Kaldi Fbank/prosody extraction on incoming waveforms, and `rufren-speech` (`Silero` explicit-stress `+` Russian TTS with SHA-256 WAV provenance) on outgoing resident speech.
 - **[`minidregg`](https://github.com/emberian/minidregg):** In `world/station/SharedConsequences.obend`, `Narrative { request, resident, source, observed: Reads, text: String, suggestion: Result }` leaves resident `text` as unchecked prose over a present-state read list. `gorodok` provides the historical percept-log and non-escalation law behind `Narrative`, using Mini's `can --any` constructive refusal pattern to return the strongest honest weakening (`открыва́л` НСВ or `говоря́т ...`) when a stronger claim (`откры́л` СВ or unmarked assertion) is refused.
+
+## Speak to a resident
+
+Give the town a mono WAV with `gorodok speak --to Марфа --wav question.wav --out-wav reply.wav`.
+To make an input recording, run `gorodok synth-question --text "Кто́ открывал сунду́к?" --out question.wav`.
+Both commands accept `--models-dir` or read `GORODOK_MODELS_DIR`. The model layout, CPU worker
+setup, and measurements from the recorded utterances are in [Audio contact](docs/AUDIO_CONTACT.md).
