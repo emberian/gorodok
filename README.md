@@ -31,3 +31,16 @@ Give the town a mono WAV with `gorodok speak --to Марфа --wav question.wav 
 To make an input recording, run `gorodok synth-question --text "Кто́ открывал сунду́к?" --out question.wav`.
 Both commands accept `--models-dir` or read `GORODOK_MODELS_DIR`. The model layout, CPU worker
 setup, and measurements from the recorded utterances are in [Audio contact](docs/AUDIO_CONTACT.md).
+
+## After the second wave (2026-11-28)
+
+What exists now, beyond the first wave. All of it was written by GPT-6.2 Astra workers under a Gemini 4 Carbon (High) supervising session. Claims are as reported by the session unless marked otherwise.
+
+- **Non-escalation proof** ([`lean/`](lean/), [`docs/NON_ESCALATION_PROOF.md`](docs/NON_ESCALATION_PROOF.md)): Lean 4.36.0, no Mathlib. `honest_chain_non_escalation` (in `lean/Gorodok/ChannelDPI.lean`) states that for an admitted evidence chain with an empty lie log, licensed confidence never exceeds what the physical channel supports; `history_noninterference` and `factor_observation` (in `Observation.lean`) cover the sensory side. `Mutations.lean` holds three counterexamples: top-1-only auditing, a world-injected seal mark, and per-hypothesis (unpooled) auditing each admit unbacked testimony. The files contain no `sorry` and 30 `#print axioms` guards (seen); the build on the remote build host is reported.
+- **Deduction calculus** ([`src/calculus.rs`](src/calculus.rs), [`tests/calculus_tests.rs`](tests/calculus_tests.rs)): checked proof terms replace the old three-rule deduction enum, including room exclusion that requires every portal to be watched for the whole interval. 9 tests reported passing.
+- **Speech through real audio** ([`src/audio.rs`](src/audio.rs), [`src/audio/ctc.rs`](src/audio/ctc.rs), [`docs/AUDIO_CONTACT.md`](docs/AUDIO_CONTACT.md), recorded fixtures in [`fixtures/audio/`](fixtures/audio/)): residents propose typed speech acts; Silero synthesis, a waveform room channel, and ZIPA CTC recognition produce the listener's lattice; the speaker gate audits every citable reading. `gorodok speak` answers a WAV. Hashing is now `blake3`.
+- **Autonomous residents and the erasure diff** ([`src/mind.rs`](src/mind.rs), [`src/repair.rs`](src/repair.rs), [`docs/ERASURE_DIFF.md`](docs/ERASURE_DIFF.md), [`tests/world_props.rs`](tests/world_props.rs)): twelve controllers run 48 hours in two towns differing by one witnessed encounter; the scripted incident moved to [`tests/berezovka_fixture.rs`](tests/berezovka_fixture.rs).
+- **Philology** ([`src/philology.rs`](src/philology.rs), [`docs/PHILOLOGY_DRIFT.md`](docs/PHILOLOGY_DRIFT.md)): `rustfst` dialect transducers, twelve generations of charm recitation in two valleys, and reconstruction from two worn traditions (reported: 44/44 phones recovered jointly at generation 12, against 3 and 11 edits from either alone).
+- **Reviews**: [`reviews/05`](reviews/05-astra-blind-framing-and-ontology.md) (blind framing critique) and the lane reports [`reviews/07`–`10`](reviews/).
+
+A final integration pass (soundness fixes, zero warnings, documentation) and a Grok adversarial audit were still running when the supervising session stopped; they are not yet on `dev`.
