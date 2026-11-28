@@ -4,6 +4,7 @@
 pub mod epistemic;
 pub mod hash;
 pub mod ledger;
+pub mod mind;
 pub mod percept;
 pub mod phoneme;
 pub mod russian;

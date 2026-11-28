@@ -27,6 +27,9 @@ pub const PLACE_GORNITSA: PlaceId = PlaceId(2);
 pub const PLACE_DVOR: PlaceId = PlaceId(3);
 pub const PLACE_LAVKA: PlaceId = PlaceId(4);
 pub const PLACE_KUZNITSA: PlaceId = PlaceId(5);
+pub const PLACE_FERRY: PlaceId = PlaceId(7);
+pub const PORTAL_FERRY: PortalId = PortalId(6);
+pub const PORTAL_HEARTH: PortalId = PortalId(7);
 pub const PLACE_CHASOVNYA: PlaceId = PlaceId(6);
 
 // 5 Portals
@@ -109,6 +112,15 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
 
 /// Constructs the deterministic initial `World` for Почтовая станция «Берёзовка».
 pub fn build_berezovka_world() -> World {
+    build_station(false, WORLD_SEED_BEREZOVKA)
+}
+
+/// In the inhabited town the back room has a street entrance and the yard leads to the ferry.
+pub fn build_inhabited_berezovka(seed: u64) -> World {
+    build_station(true, seed)
+}
+
+fn build_station(inhabited: bool, seed: u64) -> World {
     let mut ledger = WorldLedger::new();
     let gen = EventId::GENESIS;
 
@@ -121,7 +133,8 @@ pub fn build_berezovka_world() -> World {
         (PLACE_KUZNITSA, "Кузница Самсона", "кузница", true, 0.78, 34.0, false),
         (PLACE_CHASOVNYA, "Придорожная часовня", "часовня", true, 0.75, 27.0, true),
     ];
-    for (id, name, archetype, indoor, base_light, ambient_noise_db, sky_visible) in places {
+    let ferry = (PLACE_FERRY, "Речная переправа", "переправа", false, 0.14, 29.0, true);
+    for (id, name, archetype, indoor, base_light, ambient_noise_db, sky_visible) in places.into_iter().chain(inhabited.then_some(ferry)) {
         let pl = PlaceState { id, name, archetype, indoor, base_light, ambient_noise_db, sky_visible };
         ledger
             .insert_genesis(LedgerKey::Place(pl.id), LedgerValue::Place(pl), gen)
@@ -136,7 +149,10 @@ pub fn build_berezovka_world() -> World {
         (PORTAL_KUZNITSA_GATE, PLACE_DVOR, PLACE_KUZNITSA, "ворота кузницы", ApertureState::Closed, BandAttenuation::open_distance(3.0, 34.0), BandAttenuation::closed_timber_door(34.0)),
         (PORTAL_CHASOVNYA_DOOR, PLACE_DVOR, PLACE_CHASOVNYA, "паперть часовни", ApertureState::Open, BandAttenuation::open_distance(2.5, 28.0), BandAttenuation::closed_timber_door(29.0)),
     ];
-    for (id, place_a, place_b, name, aperture, band_when_open, band_when_closed) in portals {
+    let street = [(PORTAL_FERRY, PLACE_FERRY, "спуск к реке"), (PORTAL_HEARTH, PLACE_GORNITSA, "крыльцо горницы")];
+    let entrances = street.into_iter().filter(|_| inhabited).map(|(id, place, name)|
+        (id, PLACE_DVOR, place, name, ApertureState::Open, BandAttenuation::open_distance(3.0, 29.0), BandAttenuation::closed_timber_door(30.0)));
+    for (id, place_a, place_b, name, aperture, band_when_open, band_when_closed) in portals.into_iter().chain(entrances) {
         let po = PortalState { id, place_a, place_b, name, aperture, band_when_open, band_when_closed, lock_tumblers: None, locked: false, band_when_shuttered: BandAttenuation::latched_shutter(0.0) };
         ledger
             .insert_genesis(LedgerKey::Portal(po.id), LedgerValue::Portal(po), gen)
@@ -314,8 +330,8 @@ pub fn build_berezovka_world() -> World {
         .expect("valid genesis rain");
 
     World::new(
-        WORLD_SEED_BEREZOVKA,
-        DayPart::Dusk,
+        seed,
+        if inhabited {DayPart::Night} else {DayPart::Dusk},
         Some(OFFICIAL_UYEZD_MARK),
         ledger,
         berezovka_residents(),
