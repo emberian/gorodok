@@ -3,7 +3,7 @@
 //! `indistinguishable` resident-view equivalence, and `replay_without_event` counterfactual
 //! witness erasure.
 
-use crate::audio::{Barrier, Models, RoomChannel};
+use crate::audio::{Barrier, Hearing, Models, RoomChannel};
 use crate::epistemic::{
     AuditGrade, AuditRefusal, AuthorizedUtterance, EpistemicAuditor, LieRecord, ProposedUtterance,
 };
@@ -21,7 +21,6 @@ use crate::percept::{
     PitchRegister, PlaceCue, PrivateMemory, RelativeDirection, ResidentEndowment,
     ResidentPerceptLog, TactileOutcome, VisualActorCue, VisualTransitionKind, VoiceCue,
 };
-use crate::phoneme::PhonemeLattice;
 use crate::phoneme::{BandAttenuation, SoundChangeTransducer};
 use crate::russian::{ActionPredicate, DialectProfile, ParsedSpeechAct, RussianLexicon};
 use std::collections::{BTreeMap, BTreeSet};
@@ -163,7 +162,7 @@ pub enum PhysicalEmission {
     },
     Spoken {
         utterance: AuthorizedUtterance,
-        received: BTreeMap<ResidentId, PhonemeLattice>,
+        received: BTreeMap<ResidentId, Hearing>,
         source_db: f32,
         speaker_cut_causes: Vec<EventId>,
     },
@@ -293,7 +292,7 @@ impl World {
             let holdings = self.held_things(rid);
             let has_loupe = self.holds_instrument(&holdings, InstrumentKind::SealLoupe);
             let actors = self.build_room_actor_cues(rid, place_id, Some(rid), light, None);
-            let objects = self.build_room_object_cues(place_id, rid, light, has_loupe, &[]);
+            let objects = self.build_room_object_cues(place_id, rid, light, has_loupe, &[], None);
             self.percept_logs.get_mut(&rid).unwrap().record_observation(
                 DayPart::observe(self.current_day_part, place.sky_visible),
                 PlaceCue {
@@ -681,7 +680,7 @@ impl World {
         proposal: &ProposedUtterance,
         source_db: f32,
         mut models: Option<&mut Models>,
-    ) -> Result<(AuthorizedUtterance, BTreeMap<ResidentId, PhonemeLattice>), EngineError> {
+    ) -> Result<(AuthorizedUtterance, BTreeMap<ResidentId, Hearing>), EngineError> {
         let profile = &self.residents[&actor];
         let log = self.visible_percepts(actor);
         let memory = self.build_private_memory(actor);
@@ -740,7 +739,7 @@ impl World {
             };
             let (band, dir, _) = self.receiver_channel(place, rid, dst, room);
             let seed = mix_channel_seed(self.world_seed, self.events.len() as u64, rid.0);
-            let lattice = if let (Some(m), Some(wave)) = (models.as_deref_mut(), &emitted) {
+            let hearing = if let (Some(m), Some(wave)) = (models.as_deref_mut(), &emitted) {
                 let (barrier, insertion_loss) = match dir {
                     RelativeDirection::ThroughShutterOrWindow => (Barrier::LatchedShutter, 13.),
                     RelativeDirection::ThroughDoorway | RelativeDirection::DistantExterior
@@ -756,24 +755,30 @@ impl World {
                     noise_dbfs: band.ambient_noise_db - source_db - 20.,
                     seed,
                 };
-                m.hear(&channel.receive(wave))
-                    .map_err(|e| EngineError::Audio(e.to_string()))?
+                m.listen(&channel.receive(wave),dir)
+                    .map_err(|e| EngineError::Audio(e.to_string()))?.0
             } else {
-                clean.transmit_sampled(band, seed, ear.ear_transducer.as_ref())
+                let lattice = clean.transmit_sampled(band,seed,ear.ear_transducer.as_ref());
+                let voice = VoiceCue {
+                    register:profile.voice_register,
+                    spectral_brightness:if band.is_low_pass_muffled(){profile.spectral_brightness/2}else{profile.spectral_brightness},
+                    direction:dir, snr_db:lattice.snr_db,
+                };
+                Hearing{lattice,voice}
             };
             // Check the actual receiver distribution before committing any
             // ledger transition. Reuse this one draw when sealing the log.
-            if lattice.snr_db >= -6. {
+            if hearing.lattice.snr_db >= -6. {
                 EpistemicAuditor::audit_hearing(
                     log,
                     &memory,
                     &self.lexicon,
                     profile.dialect,
                     proposal,
-                    &lattice,
+                    &hearing.lattice,
                 )?;
             }
-            received.insert(rid, lattice);
+            received.insert(rid, hearing);
         }
         Ok((auth, received))
     }
@@ -1795,23 +1800,13 @@ impl World {
                 PhysicalEmission::Spoken { received, .. } => {
                     let speaker_id = ev.actor.unwrap();
                     let speaker_prof = &self.residents[&speaker_id];
-                    let rx_lat = received[&rid].clone();
+                    let Hearing{lattice:rx_lat,voice:voice_cue} = received[&rid].clone();
 
                     if rx_lat.snr_db >= -6.0 {
                         let co_vis = if seen_clarity >= 0.22 {
                             Some(self.face_cue(rid, speaker_prof, seen_clarity, true))
                         } else {
                             None
-                        };
-                        let voice_cue = VoiceCue {
-                            register: speaker_prof.voice_register,
-                            spectral_brightness: if band.is_low_pass_muffled() {
-                                speaker_prof.spectral_brightness / 2
-                            } else {
-                                speaker_prof.spectral_brightness
-                            },
-                            direction,
-                            snr_db: rx_lat.snr_db,
                         };
                         self.percept_logs.get_mut(&rid).unwrap().record_observation(
                             day_part_cue,
@@ -1893,6 +1888,10 @@ impl World {
                             seen_clarity,
                             can_use_loupe,
                             focus_things,
+                            match &ev.input {
+                                ScheduledInput::ResidentAction { actor, verb: WorldVerb::Inspect { target, .. }, .. } if *actor == rid => Some(*target),
+                                _ => None,
+                            },
                         );
                         self.percept_logs.get_mut(&rid).unwrap().record_observation(
                             day_part_cue,
@@ -2089,6 +2088,7 @@ impl World {
         clarity: f32,
         has_loupe: bool,
         focus_things: &[ThingId],
+        personal_inspection: Option<ThingId>,
     ) -> Vec<ObjectFacetCue> {
         let mut out = Vec::new();
         for ve in self.ledger.entries().values() {
@@ -2126,7 +2126,7 @@ impl World {
             if let Some(mut cue) =
                 ObjectFacetCue::observe_thing(ts, clarity, has_loupe, close_insp, accessible)
             {
-                if cue.apparent_kind == crate::percept::REFERENCE_DIE && !focus_things.contains(&ts.id) {
+                if cue.apparent_kind == crate::percept::REFERENCE_DIE && (personal_inspection != Some(ts.id) || !matches!(ts.kind,ThingKind::SealDie{..})) {
                     cue.seal = None;
                 }
                 out.push(cue);
@@ -2288,13 +2288,46 @@ mod tests {
     #[test]
     fn unseen_coat_and_uninspected_die_do_not_enter_private_memory() {
         let world = build_berezovka_world();
-        let mut other = world.clone();
-        other.residents.get_mut(&RES_DUNYA).unwrap().coat = "шуба";
-        other.official_seal_mark = Some(DieMarkId(919));
+        let mut people = world.residents.clone();
+        people.get_mut(&RES_DUNYA).unwrap().coat = "шуба";
+        let other = World::new(
+            world.world_seed,
+            world.initial_day_part,
+            Some(DieMarkId(919)),
+            world.initial_ledger.clone(),
+            people.into_values().collect(),
+        )
+        .unwrap();
         let memory = world.build_private_memory(RES_EREMEI);
         assert_eq!(world.visible_percepts(RES_EREMEI), other.visible_percepts(RES_EREMEI));
         assert_eq!(memory, other.build_private_memory(RES_EREMEI));
         assert!(!memory.is_known_resident("Дуня"));
         assert_eq!(memory.known_official_seal_mark(), None);
+    }
+    #[test]
+    fn only_the_inspector_learns_the_reference_mark() {
+        use crate::town::{OFFICIAL_UYEZD_MARK, RES_MARFA, RES_PYOTR, THING_OFFICIAL_DIE};
+        let mut w = build_berezovka_world();
+        assert_eq!(
+            w.build_private_memory(RES_PYOTR).known_official_seal_mark(),
+            None
+        );
+        w.commit(ScheduledInput::ResidentAction {
+            actor: RES_PYOTR,
+            tick_ms: 100,
+            verb: WorldVerb::Inspect {
+                target: THING_OFFICIAL_DIE,
+                instrument: None,
+            },
+        })
+        .unwrap();
+        assert_eq!(
+            w.build_private_memory(RES_PYOTR).known_official_seal_mark(),
+            Some(OFFICIAL_UYEZD_MARK)
+        );
+        assert_eq!(
+            w.build_private_memory(RES_MARFA).known_official_seal_mark(),
+            None
+        );
     }
 }

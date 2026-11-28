@@ -1,4 +1,5 @@
 //! Received mono PCM is the only acoustic input to recognition.
+use crate::percept::{PitchRegister, RelativeDirection, VoiceCue};
 use crate::phoneme::{ArcProsody, PhonemeLattice};
 use realfft::RealFftPlanner;
 use rubato::{FftFixedInOut, Resampler};
@@ -277,10 +278,27 @@ pub fn features(x: &[f32]) -> Features {
 fn prosody(ac: &[(f32, Option<f32>)], start: usize, end: usize) -> ArcProsody {
     let slice = &ac[(2 * start + 3).min(ac.len())..(2 * end + 3).min(ac.len())];
     let mut voiced: Vec<_> = slice.iter().filter_map(|x| x.1).collect();
-    let slope = voiced.last().zip(voiced.first()).map_or(0., |(b, a)| b - a);
+    // A one-hop octave jump is a common YIN period-doubling error at onset.
+    // Preserve a sustained rise, which accumulates across successive hops.
+    let mut previous = None;
+    let mut slope = 0.;
+    for (i, p) in slice
+        .iter()
+        .enumerate()
+        .filter_map(|(i, x)| x.1.map(|p| (i, p)))
+    {
+        if let Some((j, q)) = previous {
+            let mut delta: f32 = p - q;
+            if i - j <= 2 && (delta.abs() - 12.).abs() < 2. {
+                delta -= 12. * delta.signum();
+            }
+            slope += delta;
+        }
+        previous = Some((i, p));
+    }
     voiced.sort_by(f32::total_cmp);
     ArcProsody {
-        duration_ms: ((end-start)*20).min(65535) as u16,
+        duration_ms: ((end - start) * 20).min(65535) as u16,
         energy_db: slice.iter().map(|x| x.0).fold(-120., f32::max),
         pitch_st: voiced.get(voiced.len() / 2).copied(),
         pitch_slope_st: slope,
@@ -300,6 +318,13 @@ pub fn silero_text(text: &str) -> String {
         }
     }
     out
+}
+
+/// Identifying cues and segmental evidence from the same receiver window.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hearing {
+    pub lattice: PhonemeLattice,
+    pub voice: VoiceCue,
 }
 
 pub struct Models {
@@ -368,10 +393,32 @@ impl Models {
         )
     }
 
-    pub fn hear(&mut self, wave: &Wave) -> AudioResult<PhonemeLattice> {
+    pub fn listen(
+        &mut self,
+        wave: &Wave,
+        direction: RelativeDirection,
+    ) -> AudioResult<(Hearing, Option<f32>)> {
         let f = features(&wave.mono_16k()?);
         let posterior = self.posteriors(&f)?;
-        decode(&posterior, &self.tokens, &f)
+        let lattice = decode(&posterior, &self.tokens, &f)?;
+        let register = match f.median_hz {
+            Some(h) if h < 115. => PitchRegister::LowBass,
+            Some(h) if h < 175. => PitchRegister::Baritone,
+            Some(h) if h > 235. => PitchRegister::HighSoprano,
+            Some(_) => PitchRegister::TenorContralto,
+            None => PitchRegister::Unmeasured,
+        };
+        let voice = VoiceCue {
+            register,
+            spectral_brightness: f.spectral_brightness(),
+            direction,
+            snr_db: lattice.snr_db,
+        };
+        Ok((Hearing { lattice, voice }, f.median_hz))
+    }
+
+    pub fn hear(&mut self, wave: &Wave) -> AudioResult<PhonemeLattice> {
+        Ok(self.listen(wave, RelativeDirection::SameRoom)?.0.lattice)
     }
 }
 impl Drop for Models {
@@ -397,7 +444,8 @@ pub fn read_tokens(text: &str) -> AudioResult<Vec<String>> {
     Ok(tokens)
 }
 pub fn decode(logp: &[f32], tokens: &[String], f: &Features) -> AudioResult<PhonemeLattice> {
-    if tokens.len() != VOCAB || logp.is_empty()
+    if tokens.len() != VOCAB
+        || logp.is_empty()
         || logp.len() % tokens.len() != 0
         || logp.len() / tokens.len() > u16::MAX as usize
     {
@@ -421,7 +469,10 @@ pub(crate) fn phone_ctc(
         track.extend([point, point]);
     }
     let mut lattice = ctc::decode_labels(lp, vocab.len() + 1, &track, beam as f64, |runs| {
-        runs.iter().map(|&(k, a, b)| (vocab[k - 1], a, b)).collect()
+        vec![(
+            runs.iter().map(|&(k, a, b)| (vocab[k - 1], a, b)).collect(),
+            0.,
+        )]
     })
     .expect("valid CTC matrix");
     lattice.snr_db = snr;

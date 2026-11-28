@@ -43,7 +43,10 @@ fn candidates(rows: &[Vec<f64>], beam_nats: f64) -> Vec<Vec<usize>> {
                 *score = add(*score, previous + row[k]);
             }
         }
-        beam = next.into_iter().collect();
+        beam = next
+            .into_iter()
+            .filter(|(_, (blank, label))| *blank != NEG || *label != NEG)
+            .collect();
         beam.sort_by(|a, b| add(b.1 .0, b.1 .1).total_cmp(&add(a.1 .0, a.1 .1)));
         beam.truncate(KEEP);
     }
@@ -123,34 +126,75 @@ fn scalar(s: &str) -> Phone {
     }
 }
 
-fn compose(tokens: &[String], runs: &[Run]) -> Vec<(Phone, usize, usize)> {
+type TimedPhone = (Phone, usize, usize);
+type Spelling = (Vec<TimedPhone>, f64);
+
+/// Equal conditional weights for overlapping multi-scalar spellings in the
+/// absence of lexical context. The acoustic model supplies the scalar mass.
+fn compose(tokens: &[String], runs: &[Run]) -> Vec<Spelling> {
     use Phone::*;
-    let mut phones: Vec<(Phone, usize, usize)> = Vec::new();
-    for &(k, a, b) in runs {
-        let token = tokens[k].as_str();
-        if let Some((base, _, end)) = phones.last_mut() {
-            let joint = match (*base, token) {
-                (Sj, "ː") | (Sh, "ː" | "ʲ") => Some(Shch),
-                (L, "̴") => Some(L),
-                (T, "s") => Some(Ts),
-                (D, "z") => Some(Dz),
-                (T, "ɕ" | "ʃ" | "ʂ") => Some(Ch),
-                (D, "ʑ" | "ʒ") => Some(Dzh),
-                (Ts, "ʲ") => Some(Tj),
-                (Dz, "ʲ") => Some(Dj),
-                (p, "ʲ") if p.soft_counterpart() != p => Some(p.soft_counterpart()),
-                (p, "ː") if p.is_segmental() => Some(p),
+    let mut paths = vec![(Vec::new(), 0.)];
+    let mut i = 0;
+    while i < runs.len() {
+        let (k, start, mut end) = runs[i];
+        let p = scalar(&tokens[k]);
+        let mut options = vec![vec![(p, start, end)]];
+        i += 1;
+        if let Some(&(next, a, b)) = runs.get(i) {
+            let s = tokens[next].as_str();
+            let affricate = match (p, s) {
+                (T, "s") => Some((Ts, Tj)),
+                (D, "z") => Some((Dz, Dj)),
+                (T, "ɕ" | "ʃ" | "ʂ") => Some((Ch, Tj)),
+                (D, "ʑ" | "ʒ") => Some((Dzh, Dj)),
                 _ => None,
             };
-            if let Some(p) = joint {
-                *base = p;
-                *end = b;
-                continue;
+            if let Some((joined, soft)) = affricate {
+                let mut second = scalar(s);
+                let mut finish = b;
+                i += 1;
+                let softened = runs.get(i).is_some_and(|r| tokens[r.0] == "ʲ");
+                if softened {
+                    finish = runs[i].2;
+                    second = second.soft_counterpart();
+                    i += 1;
+                }
+                options = vec![
+                    vec![(p, start, end), (second, a, finish)],
+                    vec![(soft, start, finish)],
+                ];
+                if !softened {
+                    options.push(vec![(joined, start, finish)]);
+                }
+            } else {
+                let joined = match (p, s) {
+                    (Sj, "ː") | (Sh, "ː" | "ʲ") => Some(Shch),
+                    (L, "̴") => Some(L),
+                    (p, "ʲ") if p.soft_counterpart() != p => Some(p.soft_counterpart()),
+                    (p, "ː") if p.is_segmental() => Some(p),
+                    _ => None,
+                };
+                if let Some(joined) = joined {
+                    end = b;
+                    options = vec![vec![(joined, start, end)]];
+                    i += 1;
+                }
             }
         }
-        phones.push((scalar(token), a, b));
+        let log_choices = (options.len() as f64).ln();
+        let mut expanded = Vec::new();
+        for (prefix, lp) in paths {
+            for suffix in &options {
+                let mut seq = prefix.clone();
+                seq.extend(suffix);
+                expanded.push((seq, lp - log_choices));
+            }
+        }
+        // Each omitted spelling is disjoint. Its mass stays in the residual.
+        expanded.truncate(KEEP);
+        paths = expanded;
     }
-    phones
+    paths
 }
 
 pub(super) fn decode(
@@ -166,7 +210,7 @@ pub(super) fn decode_labels(
     stride: usize,
     ac: &[(f32, Option<f32>)],
     beam: f64,
-    phones: impl Fn(&[Run]) -> Vec<(Phone, usize, usize)>,
+    phones: impl Fn(&[Run]) -> Vec<Spelling>,
 ) -> AudioResult<PhonemeLattice> {
     let mut rows = Vec::new();
     for row in logp.chunks_exact(stride) {
@@ -180,9 +224,10 @@ pub(super) fn decode_labels(
     let mut paths = BTreeMap::new();
     for seq in candidates(&rows, beam) {
         let (mass, runs) = align(&rows, &seq);
-        let path = phones(&runs);
-        let v = paths.entry(path).or_insert(NEG);
-        *v = add(*v, mass);
+        for (path, conditional) in phones(&runs) {
+            let v = paths.entry(path).or_insert(NEG);
+            *v = add(*v, mass + conditional);
+        }
     }
     let z = paths.values().copied().fold(NEG, add);
     // A path carries its entire mixture weight on entry. Internal nodes are
@@ -313,6 +358,26 @@ mod tests {
             decode(&repeat, &tokens, &[]).unwrap().debug_best_ipa(),
             "tt"
         );
+    }
+
+    #[test]
+    fn overlapping_ts_spellings_share_one_scalar_probability() {
+        let tokens = ["<blk>", "t", "s"].map(str::to_owned);
+        let lp = [
+            f32::NEG_INFINITY,
+            0.,
+            f32::NEG_INFINITY,
+            0.,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+            f32::NEG_INFINITY,
+            0.,
+        ];
+        let lattice = decode(&lp, &tokens, &[]).unwrap();
+        for phones in [vec![Phone::Ts], vec![Phone::T, Phone::S], vec![Phone::Tj]] {
+            assert!((lattice.sequence_log_prob(&phones).exp() - 1. / 3.).abs() < 1e-6);
+        }
     }
 
     #[test]
