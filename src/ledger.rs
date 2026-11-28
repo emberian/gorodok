@@ -1764,10 +1764,10 @@ impl<'a> ReadSnapshot<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hash::sha256;
+    use crate::hash::digest_bytes;
 
     fn sample_event(tag: &[u8]) -> EventId {
-        EventId(sha256(tag))
+        EventId(digest_bytes(tag))
     }
 
     fn build_station_genesis() -> WorldLedger {

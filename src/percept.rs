@@ -1218,7 +1218,7 @@ impl PrivateMemory {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hash::sha256;
+    use crate::hash::digest_bytes;
     use crate::ledger::{BittingId, Custody, PlaceId, ResidentId};
     use crate::phoneme::IntonationContour;
     use crate::russian::{synthesize_russian_lattice, DialectProfile};
@@ -1243,7 +1243,7 @@ mod tests {
                 target_kind: "сундук",
                 outcome: TactileOutcome::from_mechanism_attempt(false),
             },
-            vec![EventId(sha256(b"world_a_wrong_key"))],
+            vec![EventId(digest_bytes(b"world_a_wrong_key"))],
             vec![(LedgerKey::Thing(ThingId(100)), 3)],
             1_200,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1258,7 +1258,7 @@ mod tests {
                 target_kind: "сундук",
                 outcome: TactileOutcome::from_mechanism_attempt(false),
             },
-            vec![EventId(sha256(b"world_b_jammed_chest"))],
+            vec![EventId(digest_bytes(b"world_b_jammed_chest"))],
             vec![(LedgerKey::Thing(ThingId(9999)), 17)],
             9_800,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1412,7 +1412,7 @@ mod tests {
                 },
                 actor_cue_index: Some(0),
             },
-            vec![EventId(sha256(b"dusk_carry"))],
+            vec![EventId(digest_bytes(b"dusk_carry"))],
             Vec::new(),
             5_000,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1440,7 +1440,7 @@ mod tests {
                 co_visible_actor: Some(silhouette),
                 lattice,
             },
-            vec![EventId(sha256(b"dusk_speak"))],
+            vec![EventId(digest_bytes(b"dusk_speak"))],
             Vec::new(),
             5_600,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1462,7 +1462,7 @@ mod tests {
                 transition: VisualTransitionKind::StaticPresence,
                 actor_cue_index: Some(0),
             },
-            vec![EventId(sha256(b"lantern_lit"))],
+            vec![EventId(digest_bytes(b"lantern_lit"))],
             Vec::new(),
             6_200,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1539,7 +1539,7 @@ mod tests {
                 transition: VisualTransitionKind::StaticPresence,
                 actor_cue_index: None,
             },
-            vec![EventId(sha256(b"morning_check"))],
+            vec![EventId(digest_bytes(b"morning_check"))],
             Vec::new(),
             1_000,
             BandAttenuation::OPEN_QUIET_ROOM,
@@ -1580,7 +1580,7 @@ mod tests {
                 transition: VisualTransitionKind::StaticPresence,
                 actor_cue_index: None,
             },
-            vec![EventId(sha256(b"loupe_recheck"))],
+            vec![EventId(digest_bytes(b"loupe_recheck"))],
             Vec::new(),
             18_000,
             BandAttenuation::OPEN_QUIET_ROOM,

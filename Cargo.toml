@@ -8,3 +8,9 @@ license = "MIT OR Apache-2.0"
 [[bin]]
 name = "gorodok"
 path = "src/bin/gorodok.rs"
+
+[dependencies]
+blake3 = "1"
+hound = "3.5"
+realfft = "3"
+rubato = "0.16"

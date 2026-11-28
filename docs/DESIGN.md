@@ -240,3 +240,8 @@ Before any resident's `Utter` is admitted (or when auditing an untrusted externa
 3. **Liar-as-oracle leakage** $\to$ an agent "lies" about hidden state it could not know, leaking information by negation. *Defense:* referent/vocabulary closure check requires every `LoggedLie` to be built strictly from `LocalRef`s already in the speaker's own `InhabitantPercept` history.
 4. **1-best phonetic smoothing (Zhu et al. 2025 §7 failure)** $\to$ dialectal accents, L2 errors, and muffled ambiguity vanish before listeners hear them. *Defense:* `from_ctc_posteriors` and `transmit_channel` retain multi-path weighted lattices in the log semiring; listeners store the received lattice itself, not a decoded transcript.
 5. **Over-pruned lattice beam under heavy muffling** $\to$ true phone path pruned away at -18 dB SNR while a spurious lexical match survives with artificially normalized high posterior. *Defense:* lattices retain explicit `snr_db` and an `<unk>` / acoustic-background arc budget so low-SNR utterances degrade toward flat high-entropy posteriors (` Evade / Unclear`) rather than overconfident hallucinations.
+
+Event IDs and provenance commitments use 32-byte BLAKE3 digests. Each record
+type supplies its versioned context to BLAKE3 derive-key mode. Variable-width
+fields carry little-endian length prefixes. Upgrading from the original hash
+changes event IDs and requires replaying the chain from genesis.
