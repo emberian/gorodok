@@ -392,3 +392,51 @@ fn an_impersonal_derivation_cannot_authorize_extra_claim_slots() {
         );
     }
 }
+
+#[test]
+fn an_explicit_ignorance_reply_uses_the_adjacent_question_and_its_own_speaker() {
+    let mut q = asks("кто взял суму́", IntonationContour::Ik2WhOrEmphasis);
+    if let PerceptObservation::Speech {
+        co_visible_actor, ..
+    } = &mut q.observation
+    {
+        *co_visible_actor = Some(VisualActorCue {
+            speaking_now: true,
+            ..person(BORIS)
+        });
+    }
+    let reply = |text| {
+        let mut p = asks(text, IntonationContour::Ik1Declarative);
+        p.seq = PerceptSeq(2);
+        if let PerceptObservation::Speech { lattice, .. } = &mut p.observation {
+            *lattice = synthesize_russian_lattice(
+                text,
+                DialectProfile::Learner {
+                    hard_soft_merge: 0.0,
+                    unreduced_o: 0.0,
+                    yi_merge: 0.0,
+                },
+                IntonationContour::Ik1Declarative,
+                32.0,
+            );
+        }
+        p
+    };
+    let proof = T::IgnoranceAnnouncementElim {
+        conditional: Box::new(conditional()),
+        announcement: Box::new(T::BindIgnoranceReply {
+            question: Box::new(leaf(1, CueSelector::IgnoranceAbout(theft(ANNA)))),
+            reply: Box::new(leaf(2, CueSelector::IgnoranceWords)),
+        }),
+    };
+    let mut log = vec![theft_scene(), q, reply("я ещё не зна́ю, кто")];
+    let j = check_proof(&log, &endowment(), &proof).unwrap();
+    assert_eq!(j.conclusion, F::Not(Box::new(theft(ANNA))));
+    assert!(j.assumptions.contains(&TrustAssumption::Trust(GUARD)));
+    assert!(!j.assumptions.contains(&TrustAssumption::Trust(BORIS)));
+    log[2] = reply("погляди́м");
+    assert_eq!(
+        check_proof(&log, &endowment(), &proof),
+        Err(ProofError::WrongAnnouncement)
+    );
+}

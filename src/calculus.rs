@@ -62,6 +62,7 @@ pub enum EpistemicFormula {
     ExistsActor(Pred, ObjRef, TimeSpan),
     Knows(ResidentRef, Box<Self>),
     CouldKnow(ResidentRef, Box<Self>),
+    HeardIgnoranceWords(ResidentRef, PerceptSeq),
     AnnouncedIgnorance(ResidentRef, Box<Self>, PerceptSeq),
 }
 use EpistemicFormula as F;
@@ -135,6 +136,7 @@ pub enum CueSelector {
     PossibleActors,
     /// The question must identify this exact earlier action and interrogative focus.
     IgnoranceAbout(F),
+    IgnoranceWords,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -174,6 +176,10 @@ pub enum ProofTerm {
         scene: PerceptSeq,
         witness: ResidentRef,
         event: Box<Self>,
+    },
+    BindIgnoranceReply {
+        question: Box<Self>,
+        reply: Box<Self>,
     },
     IgnoranceAnnouncementElim {
         conditional: Box<Self>,
@@ -310,6 +316,26 @@ impl<'a> Checker<'a> {
         Ok((*name, survey))
     }
 
+    fn speech<'p>(
+        &self,
+        p: &'p InhabitantPercept,
+    ) -> Result<(ResidentRef, &'p crate::phoneme::PhonemeLattice)> {
+        let PerceptObservation::Speech {
+            co_visible_actor: Some(actor),
+            lattice,
+            ..
+        } = &p.observation
+        else {
+            return Err(E::WrongAnnouncement);
+        };
+        let speaker = self
+            .named(actor)
+            .filter(|_| actor.speaking_now)
+            .ok_or(E::WrongAnnouncement)?;
+        lattice.validate().map_err(|_| E::WrongAnnouncement)?;
+        Ok((speaker, lattice))
+    }
+
     fn leaf(&self, seq: PerceptSeq, cue: &CueSelector) -> Result<Judgement> {
         let p = self.at(seq)?;
         let t = TimeSpan::at(seq);
@@ -400,6 +426,36 @@ impl<'a> Checker<'a> {
                         .map(|(name, _)| F::Did(Some(name), pred, obj, aspect, t)),
                 )?
             }
+            CueSelector::IgnoranceWords => {
+                use crate::russian::{transcribe_russian, DialectProfile};
+                let (speaker, lattice) = self.speech(p)?;
+                // Evade conflates "I don't know" with "we'll see". Require a specific
+                // pronunciation with enough unconditional mass to exclude a competing citation.
+                let (score, path) = lattice.viterbi_best_path().ok_or(E::WrongAnnouncement)?;
+                let log_total = lattice.forward_scores()[lattice.nodes.len() - 1];
+                let mass = (score - log_total).exp() * lattice.retained_mass;
+                let phones: Vec<_> = path
+                    .iter()
+                    .map(|arc| arc.phone)
+                    .filter(|p| !p.is_boundary())
+                    .collect();
+                let words_match = ["не зна́ю", "я ещё не зна́ю, кто"].iter().any(|text| {
+                    DialectProfile::STANDARD_VARIANTS.iter().any(|d| {
+                        transcribe_russian(text, *d)
+                            .iter()
+                            .map(|s| s.primary)
+                            .eq(phones.iter().copied())
+                    })
+                });
+                if !words_match
+                    || !(mass > 1.0 - crate::epistemic::TAU_HEAR)
+                    || lattice.scan_metre().intonation
+                        == crate::phoneme::IntonationContour::Ik3PolarQuestion
+                {
+                    return Err(E::WrongAnnouncement);
+                }
+                F::HeardIgnoranceWords(speaker, seq)
+            }
             CueSelector::IgnoranceAbout(f) => {
                 let F::Did(Some(name), pred, obj, aspect, span) = f else {
                     return Err(E::WrongAnnouncement);
@@ -411,18 +467,7 @@ impl<'a> Checker<'a> {
                 if (op, target, seen_aspect) != (*pred, *obj, *aspect) {
                     return Err(E::WrongAnnouncement);
                 }
-                let PerceptObservation::Speech {
-                    co_visible_actor: Some(actor),
-                    lattice,
-                    ..
-                } = &p.observation
-                else {
-                    return Err(E::WrongAnnouncement);
-                };
-                let speaker = self
-                    .named(actor)
-                    .filter(|_| actor.speaking_now)
-                    .ok_or(E::WrongAnnouncement)?;
+                let (speaker, lattice) = self.speech(p)?;
                 let dist = RussianLexicon::town_default().parse_distribution(lattice, 6);
                 let matches = |act: &ParsedSpeechAct| {
                     let ParsedSpeechAct::Ask {
@@ -499,6 +544,10 @@ impl<'a> Checker<'a> {
                 Ok(j)
             }
             AndIntro(a, b)
+            | BindIgnoranceReply {
+                question: a,
+                reply: b,
+            }
             | ExcludeAlternative(a, b)
             | CounterDelta {
                 before: a,
@@ -515,6 +564,16 @@ impl<'a> Checker<'a> {
                 let mut first = self.check(a, context)?;
                 let second = self.check(b, context)?;
                 let result = match (term, &first.conclusion, &second.conclusion) {
+                    (
+                        BindIgnoranceReply { .. },
+                        F::AnnouncedIgnorance(_, phi, q),
+                        F::HeardIgnoranceWords(speaker, r),
+                    ) if q.0.checked_add(1) == Some(r.0) => {
+                        first
+                            .assumptions
+                            .insert(TrustAssumption::QuestionTopic(*r, *q));
+                        F::AnnouncedIgnorance(speaker, phi.clone(), *r)
+                    }
                     (AndIntro(..), a, b) => F::And(Box::new(a.clone()), Box::new(b.clone())),
                     (ExcludeAlternative(..), F::Or(a, b), F::Not(no)) if a == no => *b.clone(),
                     (ExcludeAlternative(..), F::Or(a, b), F::Not(no)) if b == no => *a.clone(),
