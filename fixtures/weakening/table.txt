@@ -1,0 +1,648 @@
++_Pi___ +_Pi___
++_Pi__a +_Pi__a +_Pi___
++_Pi__b +_Pi__b +_Pi___
++_Pi_a_ +_Pi_a_ +_Pi___
++_Pi_aa +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++_Pi_ab +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++_Pi_b_ +_Pi_b_ +_Pi___
++_Pi_ba +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++_Pi_bb +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++_Pia__ +_Pia__ +_Pi___
++_Pia_a +_Pia_a +_Pia__ +_Pi__a +_Pi___
++_Pia_b +_Pia_b +_Pia__ +_Pi__b +_Pi___
++_Piaa_ +_Piaa_ +_Pia__ +_Pi_a_ +_Pi___
++_Piaaa +_Piaaa +_Piaa_ +_Pia_a +_Pia__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++_Piaab +_Piaab +_Piaa_ +_Pia_b +_Pia__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++_Piab_ +_Piab_ +_Pia__ +_Pi_b_ +_Pi___
++_Piaba +_Piaba +_Piab_ +_Pia_a +_Pia__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++_Piabb +_Piabb +_Piab_ +_Pia_b +_Pia__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++_Pib__ +_Pib__ +_Pi___
++_Pib_a +_Pib_a +_Pib__ +_Pi__a +_Pi___
++_Pib_b +_Pib_b +_Pib__ +_Pi__b +_Pi___
++_Piba_ +_Piba_ +_Pib__ +_Pi_a_ +_Pi___
++_Pibaa +_Pibaa +_Piba_ +_Pib_a +_Pib__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++_Pibab +_Pibab +_Piba_ +_Pib_b +_Pib__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++_Pibb_ +_Pibb_ +_Pib__ +_Pi_b_ +_Pi___
++_Pibba +_Pibba +_Pibb_ +_Pib_a +_Pib__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++_Pibbb +_Pibbb +_Pibb_ +_Pib_b +_Pib__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++_Pp___ +_Pp___ +_Pi___
++_Pp__a +_Pp__a +_Pp___ +_Pi__a +_Pi___
++_Pp__b +_Pp__b +_Pp___ +_Pi__b +_Pi___
++_Pp_a_ +_Pp_a_ +_Pp___ +_Pi_a_ +_Pi___
++_Pp_aa +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++_Pp_ab +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++_Pp_b_ +_Pp_b_ +_Pp___ +_Pi_b_ +_Pi___
++_Pp_ba +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++_Pp_bb +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++_Ppa__ +_Ppa__ +_Pp___ +_Pia__ +_Pi___
++_Ppa_a +_Ppa_a +_Ppa__ +_Pp__a +_Pp___ +_Pia_a +_Pia__ +_Pi__a +_Pi___
++_Ppa_b +_Ppa_b +_Ppa__ +_Pp__b +_Pp___ +_Pia_b +_Pia__ +_Pi__b +_Pi___
++_Ppaa_ +_Ppaa_ +_Ppa__ +_Pp_a_ +_Pp___ +_Piaa_ +_Pia__ +_Pi_a_ +_Pi___
++_Ppaaa +_Ppaaa +_Ppaa_ +_Ppa_a +_Ppa__ +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Piaaa +_Piaa_ +_Pia_a +_Pia__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++_Ppaab +_Ppaab +_Ppaa_ +_Ppa_b +_Ppa__ +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Piaab +_Piaa_ +_Pia_b +_Pia__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++_Ppab_ +_Ppab_ +_Ppa__ +_Pp_b_ +_Pp___ +_Piab_ +_Pia__ +_Pi_b_ +_Pi___
++_Ppaba +_Ppaba +_Ppab_ +_Ppa_a +_Ppa__ +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Piaba +_Piab_ +_Pia_a +_Pia__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++_Ppabb +_Ppabb +_Ppab_ +_Ppa_b +_Ppa__ +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Piabb +_Piab_ +_Pia_b +_Pia__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++_Ppb__ +_Ppb__ +_Pp___ +_Pib__ +_Pi___
++_Ppb_a +_Ppb_a +_Ppb__ +_Pp__a +_Pp___ +_Pib_a +_Pib__ +_Pi__a +_Pi___
++_Ppb_b +_Ppb_b +_Ppb__ +_Pp__b +_Pp___ +_Pib_b +_Pib__ +_Pi__b +_Pi___
++_Ppba_ +_Ppba_ +_Ppb__ +_Pp_a_ +_Pp___ +_Piba_ +_Pib__ +_Pi_a_ +_Pi___
++_Ppbaa +_Ppbaa +_Ppba_ +_Ppb_a +_Ppb__ +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Pibaa +_Piba_ +_Pib_a +_Pib__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++_Ppbab +_Ppbab +_Ppba_ +_Ppb_b +_Ppb__ +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Pibab +_Piba_ +_Pib_b +_Pib__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++_Ppbb_ +_Ppbb_ +_Ppb__ +_Pp_b_ +_Pp___ +_Pibb_ +_Pib__ +_Pi_b_ +_Pi___
++_Ppbba +_Ppbba +_Ppbb_ +_Ppb_a +_Ppb__ +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Pibba +_Pibb_ +_Pib_a +_Pib__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++_Ppbbb +_Ppbbb +_Ppbb_ +_Ppb_b +_Ppb__ +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Pibbb +_Pibb_ +_Pib_b +_Pib__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++_Qi___ +_Qi___
++_Qi__a +_Qi__a +_Qi___
++_Qi__b +_Qi__b +_Qi___
++_Qi_a_ +_Qi_a_ +_Qi___
++_Qi_aa +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++_Qi_ab +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++_Qi_b_ +_Qi_b_ +_Qi___
++_Qi_ba +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++_Qi_bb +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++_Qia__ +_Qia__ +_Qi___
++_Qia_a +_Qia_a +_Qia__ +_Qi__a +_Qi___
++_Qia_b +_Qia_b +_Qia__ +_Qi__b +_Qi___
++_Qiaa_ +_Qiaa_ +_Qia__ +_Qi_a_ +_Qi___
++_Qiaaa +_Qiaaa +_Qiaa_ +_Qia_a +_Qia__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++_Qiaab +_Qiaab +_Qiaa_ +_Qia_b +_Qia__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++_Qiab_ +_Qiab_ +_Qia__ +_Qi_b_ +_Qi___
++_Qiaba +_Qiaba +_Qiab_ +_Qia_a +_Qia__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++_Qiabb +_Qiabb +_Qiab_ +_Qia_b +_Qia__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++_Qib__ +_Qib__ +_Qi___
++_Qib_a +_Qib_a +_Qib__ +_Qi__a +_Qi___
++_Qib_b +_Qib_b +_Qib__ +_Qi__b +_Qi___
++_Qiba_ +_Qiba_ +_Qib__ +_Qi_a_ +_Qi___
++_Qibaa +_Qibaa +_Qiba_ +_Qib_a +_Qib__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++_Qibab +_Qibab +_Qiba_ +_Qib_b +_Qib__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++_Qibb_ +_Qibb_ +_Qib__ +_Qi_b_ +_Qi___
++_Qibba +_Qibba +_Qibb_ +_Qib_a +_Qib__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++_Qibbb +_Qibbb +_Qibb_ +_Qib_b +_Qib__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++_Qp___ +_Qp___ +_Qi___
++_Qp__a +_Qp__a +_Qp___ +_Qi__a +_Qi___
++_Qp__b +_Qp__b +_Qp___ +_Qi__b +_Qi___
++_Qp_a_ +_Qp_a_ +_Qp___ +_Qi_a_ +_Qi___
++_Qp_aa +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++_Qp_ab +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++_Qp_b_ +_Qp_b_ +_Qp___ +_Qi_b_ +_Qi___
++_Qp_ba +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++_Qp_bb +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++_Qpa__ +_Qpa__ +_Qp___ +_Qia__ +_Qi___
++_Qpa_a +_Qpa_a +_Qpa__ +_Qp__a +_Qp___ +_Qia_a +_Qia__ +_Qi__a +_Qi___
++_Qpa_b +_Qpa_b +_Qpa__ +_Qp__b +_Qp___ +_Qia_b +_Qia__ +_Qi__b +_Qi___
++_Qpaa_ +_Qpaa_ +_Qpa__ +_Qp_a_ +_Qp___ +_Qiaa_ +_Qia__ +_Qi_a_ +_Qi___
++_Qpaaa +_Qpaaa +_Qpaa_ +_Qpa_a +_Qpa__ +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qiaaa +_Qiaa_ +_Qia_a +_Qia__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++_Qpaab +_Qpaab +_Qpaa_ +_Qpa_b +_Qpa__ +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qiaab +_Qiaa_ +_Qia_b +_Qia__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++_Qpab_ +_Qpab_ +_Qpa__ +_Qp_b_ +_Qp___ +_Qiab_ +_Qia__ +_Qi_b_ +_Qi___
++_Qpaba +_Qpaba +_Qpab_ +_Qpa_a +_Qpa__ +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qiaba +_Qiab_ +_Qia_a +_Qia__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++_Qpabb +_Qpabb +_Qpab_ +_Qpa_b +_Qpa__ +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qiabb +_Qiab_ +_Qia_b +_Qia__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++_Qpb__ +_Qpb__ +_Qp___ +_Qib__ +_Qi___
++_Qpb_a +_Qpb_a +_Qpb__ +_Qp__a +_Qp___ +_Qib_a +_Qib__ +_Qi__a +_Qi___
++_Qpb_b +_Qpb_b +_Qpb__ +_Qp__b +_Qp___ +_Qib_b +_Qib__ +_Qi__b +_Qi___
++_Qpba_ +_Qpba_ +_Qpb__ +_Qp_a_ +_Qp___ +_Qiba_ +_Qib__ +_Qi_a_ +_Qi___
++_Qpbaa +_Qpbaa +_Qpba_ +_Qpb_a +_Qpb__ +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qibaa +_Qiba_ +_Qib_a +_Qib__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++_Qpbab +_Qpbab +_Qpba_ +_Qpb_b +_Qpb__ +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qibab +_Qiba_ +_Qib_b +_Qib__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++_Qpbb_ +_Qpbb_ +_Qpb__ +_Qp_b_ +_Qp___ +_Qibb_ +_Qib__ +_Qi_b_ +_Qi___
++_Qpbba +_Qpbba +_Qpbb_ +_Qpb_a +_Qpb__ +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qibba +_Qibb_ +_Qib_a +_Qib__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++_Qpbbb +_Qpbbb +_Qpbb_ +_Qpb_b +_Qpb__ +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qibbb +_Qibb_ +_Qib_b +_Qib__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++aPi___ +aPi___ +_Pi___
++aPi__a +aPi__a +aPi___ +_Pi__a +_Pi___
++aPi__b +aPi__b +aPi___ +_Pi__b +_Pi___
++aPi_a_ +aPi_a_ +aPi___ +_Pi_a_ +_Pi___
++aPi_aa +aPi_aa +aPi_a_ +aPi__a +aPi___ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++aPi_ab +aPi_ab +aPi_a_ +aPi__b +aPi___ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++aPi_b_ +aPi_b_ +aPi___ +_Pi_b_ +_Pi___
++aPi_ba +aPi_ba +aPi_b_ +aPi__a +aPi___ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++aPi_bb +aPi_bb +aPi_b_ +aPi__b +aPi___ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++aPia__ +aPia__ +aPi___ +_Pia__ +_Pi___
++aPia_a +aPia_a +aPia__ +aPi__a +aPi___ +_Pia_a +_Pia__ +_Pi__a +_Pi___
++aPia_b +aPia_b +aPia__ +aPi__b +aPi___ +_Pia_b +_Pia__ +_Pi__b +_Pi___
++aPiaa_ +aPiaa_ +aPia__ +aPi_a_ +aPi___ +_Piaa_ +_Pia__ +_Pi_a_ +_Pi___
++aPiaaa +aPiaaa +aPiaa_ +aPia_a +aPia__ +aPi_aa +aPi_a_ +aPi__a +aPi___ +_Piaaa +_Piaa_ +_Pia_a +_Pia__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++aPiaab +aPiaab +aPiaa_ +aPia_b +aPia__ +aPi_ab +aPi_a_ +aPi__b +aPi___ +_Piaab +_Piaa_ +_Pia_b +_Pia__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++aPiab_ +aPiab_ +aPia__ +aPi_b_ +aPi___ +_Piab_ +_Pia__ +_Pi_b_ +_Pi___
++aPiaba +aPiaba +aPiab_ +aPia_a +aPia__ +aPi_ba +aPi_b_ +aPi__a +aPi___ +_Piaba +_Piab_ +_Pia_a +_Pia__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++aPiabb +aPiabb +aPiab_ +aPia_b +aPia__ +aPi_bb +aPi_b_ +aPi__b +aPi___ +_Piabb +_Piab_ +_Pia_b +_Pia__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++aPib__ +aPib__ +aPi___ +_Pib__ +_Pi___
++aPib_a +aPib_a +aPib__ +aPi__a +aPi___ +_Pib_a +_Pib__ +_Pi__a +_Pi___
++aPib_b +aPib_b +aPib__ +aPi__b +aPi___ +_Pib_b +_Pib__ +_Pi__b +_Pi___
++aPiba_ +aPiba_ +aPib__ +aPi_a_ +aPi___ +_Piba_ +_Pib__ +_Pi_a_ +_Pi___
++aPibaa +aPibaa +aPiba_ +aPib_a +aPib__ +aPi_aa +aPi_a_ +aPi__a +aPi___ +_Pibaa +_Piba_ +_Pib_a +_Pib__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++aPibab +aPibab +aPiba_ +aPib_b +aPib__ +aPi_ab +aPi_a_ +aPi__b +aPi___ +_Pibab +_Piba_ +_Pib_b +_Pib__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++aPibb_ +aPibb_ +aPib__ +aPi_b_ +aPi___ +_Pibb_ +_Pib__ +_Pi_b_ +_Pi___
++aPibba +aPibba +aPibb_ +aPib_a +aPib__ +aPi_ba +aPi_b_ +aPi__a +aPi___ +_Pibba +_Pibb_ +_Pib_a +_Pib__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++aPibbb +aPibbb +aPibb_ +aPib_b +aPib__ +aPi_bb +aPi_b_ +aPi__b +aPi___ +_Pibbb +_Pibb_ +_Pib_b +_Pib__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++aPp___ +aPp___ +aPi___ +_Pp___ +_Pi___
++aPp__a +aPp__a +aPp___ +aPi__a +aPi___ +_Pp__a +_Pp___ +_Pi__a +_Pi___
++aPp__b +aPp__b +aPp___ +aPi__b +aPi___ +_Pp__b +_Pp___ +_Pi__b +_Pi___
++aPp_a_ +aPp_a_ +aPp___ +aPi_a_ +aPi___ +_Pp_a_ +_Pp___ +_Pi_a_ +_Pi___
++aPp_aa +aPp_aa +aPp_a_ +aPp__a +aPp___ +aPi_aa +aPi_a_ +aPi__a +aPi___ +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++aPp_ab +aPp_ab +aPp_a_ +aPp__b +aPp___ +aPi_ab +aPi_a_ +aPi__b +aPi___ +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++aPp_b_ +aPp_b_ +aPp___ +aPi_b_ +aPi___ +_Pp_b_ +_Pp___ +_Pi_b_ +_Pi___
++aPp_ba +aPp_ba +aPp_b_ +aPp__a +aPp___ +aPi_ba +aPi_b_ +aPi__a +aPi___ +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++aPp_bb +aPp_bb +aPp_b_ +aPp__b +aPp___ +aPi_bb +aPi_b_ +aPi__b +aPi___ +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++aPpa__ +aPpa__ +aPp___ +aPia__ +aPi___ +_Ppa__ +_Pp___ +_Pia__ +_Pi___
++aPpa_a +aPpa_a +aPpa__ +aPp__a +aPp___ +aPia_a +aPia__ +aPi__a +aPi___ +_Ppa_a +_Ppa__ +_Pp__a +_Pp___ +_Pia_a +_Pia__ +_Pi__a +_Pi___
++aPpa_b +aPpa_b +aPpa__ +aPp__b +aPp___ +aPia_b +aPia__ +aPi__b +aPi___ +_Ppa_b +_Ppa__ +_Pp__b +_Pp___ +_Pia_b +_Pia__ +_Pi__b +_Pi___
++aPpaa_ +aPpaa_ +aPpa__ +aPp_a_ +aPp___ +aPiaa_ +aPia__ +aPi_a_ +aPi___ +_Ppaa_ +_Ppa__ +_Pp_a_ +_Pp___ +_Piaa_ +_Pia__ +_Pi_a_ +_Pi___
++aPpaaa +aPpaaa +aPpaa_ +aPpa_a +aPpa__ +aPp_aa +aPp_a_ +aPp__a +aPp___ +aPiaaa +aPiaa_ +aPia_a +aPia__ +aPi_aa +aPi_a_ +aPi__a +aPi___ +_Ppaaa +_Ppaa_ +_Ppa_a +_Ppa__ +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Piaaa +_Piaa_ +_Pia_a +_Pia__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++aPpaab +aPpaab +aPpaa_ +aPpa_b +aPpa__ +aPp_ab +aPp_a_ +aPp__b +aPp___ +aPiaab +aPiaa_ +aPia_b +aPia__ +aPi_ab +aPi_a_ +aPi__b +aPi___ +_Ppaab +_Ppaa_ +_Ppa_b +_Ppa__ +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Piaab +_Piaa_ +_Pia_b +_Pia__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++aPpab_ +aPpab_ +aPpa__ +aPp_b_ +aPp___ +aPiab_ +aPia__ +aPi_b_ +aPi___ +_Ppab_ +_Ppa__ +_Pp_b_ +_Pp___ +_Piab_ +_Pia__ +_Pi_b_ +_Pi___
++aPpaba +aPpaba +aPpab_ +aPpa_a +aPpa__ +aPp_ba +aPp_b_ +aPp__a +aPp___ +aPiaba +aPiab_ +aPia_a +aPia__ +aPi_ba +aPi_b_ +aPi__a +aPi___ +_Ppaba +_Ppab_ +_Ppa_a +_Ppa__ +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Piaba +_Piab_ +_Pia_a +_Pia__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++aPpabb +aPpabb +aPpab_ +aPpa_b +aPpa__ +aPp_bb +aPp_b_ +aPp__b +aPp___ +aPiabb +aPiab_ +aPia_b +aPia__ +aPi_bb +aPi_b_ +aPi__b +aPi___ +_Ppabb +_Ppab_ +_Ppa_b +_Ppa__ +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Piabb +_Piab_ +_Pia_b +_Pia__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++aPpb__ +aPpb__ +aPp___ +aPib__ +aPi___ +_Ppb__ +_Pp___ +_Pib__ +_Pi___
++aPpb_a +aPpb_a +aPpb__ +aPp__a +aPp___ +aPib_a +aPib__ +aPi__a +aPi___ +_Ppb_a +_Ppb__ +_Pp__a +_Pp___ +_Pib_a +_Pib__ +_Pi__a +_Pi___
++aPpb_b +aPpb_b +aPpb__ +aPp__b +aPp___ +aPib_b +aPib__ +aPi__b +aPi___ +_Ppb_b +_Ppb__ +_Pp__b +_Pp___ +_Pib_b +_Pib__ +_Pi__b +_Pi___
++aPpba_ +aPpba_ +aPpb__ +aPp_a_ +aPp___ +aPiba_ +aPib__ +aPi_a_ +aPi___ +_Ppba_ +_Ppb__ +_Pp_a_ +_Pp___ +_Piba_ +_Pib__ +_Pi_a_ +_Pi___
++aPpbaa +aPpbaa +aPpba_ +aPpb_a +aPpb__ +aPp_aa +aPp_a_ +aPp__a +aPp___ +aPibaa +aPiba_ +aPib_a +aPib__ +aPi_aa +aPi_a_ +aPi__a +aPi___ +_Ppbaa +_Ppba_ +_Ppb_a +_Ppb__ +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Pibaa +_Piba_ +_Pib_a +_Pib__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++aPpbab +aPpbab +aPpba_ +aPpb_b +aPpb__ +aPp_ab +aPp_a_ +aPp__b +aPp___ +aPibab +aPiba_ +aPib_b +aPib__ +aPi_ab +aPi_a_ +aPi__b +aPi___ +_Ppbab +_Ppba_ +_Ppb_b +_Ppb__ +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Pibab +_Piba_ +_Pib_b +_Pib__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++aPpbb_ +aPpbb_ +aPpb__ +aPp_b_ +aPp___ +aPibb_ +aPib__ +aPi_b_ +aPi___ +_Ppbb_ +_Ppb__ +_Pp_b_ +_Pp___ +_Pibb_ +_Pib__ +_Pi_b_ +_Pi___
++aPpbba +aPpbba +aPpbb_ +aPpb_a +aPpb__ +aPp_ba +aPp_b_ +aPp__a +aPp___ +aPibba +aPibb_ +aPib_a +aPib__ +aPi_ba +aPi_b_ +aPi__a +aPi___ +_Ppbba +_Ppbb_ +_Ppb_a +_Ppb__ +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Pibba +_Pibb_ +_Pib_a +_Pib__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++aPpbbb +aPpbbb +aPpbb_ +aPpb_b +aPpb__ +aPp_bb +aPp_b_ +aPp__b +aPp___ +aPibbb +aPibb_ +aPib_b +aPib__ +aPi_bb +aPi_b_ +aPi__b +aPi___ +_Ppbbb +_Ppbb_ +_Ppb_b +_Ppb__ +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Pibbb +_Pibb_ +_Pib_b +_Pib__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++aQi___ +aQi___ +_Qi___
++aQi__a +aQi__a +aQi___ +_Qi__a +_Qi___
++aQi__b +aQi__b +aQi___ +_Qi__b +_Qi___
++aQi_a_ +aQi_a_ +aQi___ +_Qi_a_ +_Qi___
++aQi_aa +aQi_aa +aQi_a_ +aQi__a +aQi___ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++aQi_ab +aQi_ab +aQi_a_ +aQi__b +aQi___ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++aQi_b_ +aQi_b_ +aQi___ +_Qi_b_ +_Qi___
++aQi_ba +aQi_ba +aQi_b_ +aQi__a +aQi___ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++aQi_bb +aQi_bb +aQi_b_ +aQi__b +aQi___ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++aQia__ +aQia__ +aQi___ +_Qia__ +_Qi___
++aQia_a +aQia_a +aQia__ +aQi__a +aQi___ +_Qia_a +_Qia__ +_Qi__a +_Qi___
++aQia_b +aQia_b +aQia__ +aQi__b +aQi___ +_Qia_b +_Qia__ +_Qi__b +_Qi___
++aQiaa_ +aQiaa_ +aQia__ +aQi_a_ +aQi___ +_Qiaa_ +_Qia__ +_Qi_a_ +_Qi___
++aQiaaa +aQiaaa +aQiaa_ +aQia_a +aQia__ +aQi_aa +aQi_a_ +aQi__a +aQi___ +_Qiaaa +_Qiaa_ +_Qia_a +_Qia__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++aQiaab +aQiaab +aQiaa_ +aQia_b +aQia__ +aQi_ab +aQi_a_ +aQi__b +aQi___ +_Qiaab +_Qiaa_ +_Qia_b +_Qia__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++aQiab_ +aQiab_ +aQia__ +aQi_b_ +aQi___ +_Qiab_ +_Qia__ +_Qi_b_ +_Qi___
++aQiaba +aQiaba +aQiab_ +aQia_a +aQia__ +aQi_ba +aQi_b_ +aQi__a +aQi___ +_Qiaba +_Qiab_ +_Qia_a +_Qia__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++aQiabb +aQiabb +aQiab_ +aQia_b +aQia__ +aQi_bb +aQi_b_ +aQi__b +aQi___ +_Qiabb +_Qiab_ +_Qia_b +_Qia__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++aQib__ +aQib__ +aQi___ +_Qib__ +_Qi___
++aQib_a +aQib_a +aQib__ +aQi__a +aQi___ +_Qib_a +_Qib__ +_Qi__a +_Qi___
++aQib_b +aQib_b +aQib__ +aQi__b +aQi___ +_Qib_b +_Qib__ +_Qi__b +_Qi___
++aQiba_ +aQiba_ +aQib__ +aQi_a_ +aQi___ +_Qiba_ +_Qib__ +_Qi_a_ +_Qi___
++aQibaa +aQibaa +aQiba_ +aQib_a +aQib__ +aQi_aa +aQi_a_ +aQi__a +aQi___ +_Qibaa +_Qiba_ +_Qib_a +_Qib__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++aQibab +aQibab +aQiba_ +aQib_b +aQib__ +aQi_ab +aQi_a_ +aQi__b +aQi___ +_Qibab +_Qiba_ +_Qib_b +_Qib__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++aQibb_ +aQibb_ +aQib__ +aQi_b_ +aQi___ +_Qibb_ +_Qib__ +_Qi_b_ +_Qi___
++aQibba +aQibba +aQibb_ +aQib_a +aQib__ +aQi_ba +aQi_b_ +aQi__a +aQi___ +_Qibba +_Qibb_ +_Qib_a +_Qib__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++aQibbb +aQibbb +aQibb_ +aQib_b +aQib__ +aQi_bb +aQi_b_ +aQi__b +aQi___ +_Qibbb +_Qibb_ +_Qib_b +_Qib__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++aQp___ +aQp___ +aQi___ +_Qp___ +_Qi___
++aQp__a +aQp__a +aQp___ +aQi__a +aQi___ +_Qp__a +_Qp___ +_Qi__a +_Qi___
++aQp__b +aQp__b +aQp___ +aQi__b +aQi___ +_Qp__b +_Qp___ +_Qi__b +_Qi___
++aQp_a_ +aQp_a_ +aQp___ +aQi_a_ +aQi___ +_Qp_a_ +_Qp___ +_Qi_a_ +_Qi___
++aQp_aa +aQp_aa +aQp_a_ +aQp__a +aQp___ +aQi_aa +aQi_a_ +aQi__a +aQi___ +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++aQp_ab +aQp_ab +aQp_a_ +aQp__b +aQp___ +aQi_ab +aQi_a_ +aQi__b +aQi___ +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++aQp_b_ +aQp_b_ +aQp___ +aQi_b_ +aQi___ +_Qp_b_ +_Qp___ +_Qi_b_ +_Qi___
++aQp_ba +aQp_ba +aQp_b_ +aQp__a +aQp___ +aQi_ba +aQi_b_ +aQi__a +aQi___ +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++aQp_bb +aQp_bb +aQp_b_ +aQp__b +aQp___ +aQi_bb +aQi_b_ +aQi__b +aQi___ +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++aQpa__ +aQpa__ +aQp___ +aQia__ +aQi___ +_Qpa__ +_Qp___ +_Qia__ +_Qi___
++aQpa_a +aQpa_a +aQpa__ +aQp__a +aQp___ +aQia_a +aQia__ +aQi__a +aQi___ +_Qpa_a +_Qpa__ +_Qp__a +_Qp___ +_Qia_a +_Qia__ +_Qi__a +_Qi___
++aQpa_b +aQpa_b +aQpa__ +aQp__b +aQp___ +aQia_b +aQia__ +aQi__b +aQi___ +_Qpa_b +_Qpa__ +_Qp__b +_Qp___ +_Qia_b +_Qia__ +_Qi__b +_Qi___
++aQpaa_ +aQpaa_ +aQpa__ +aQp_a_ +aQp___ +aQiaa_ +aQia__ +aQi_a_ +aQi___ +_Qpaa_ +_Qpa__ +_Qp_a_ +_Qp___ +_Qiaa_ +_Qia__ +_Qi_a_ +_Qi___
++aQpaaa +aQpaaa +aQpaa_ +aQpa_a +aQpa__ +aQp_aa +aQp_a_ +aQp__a +aQp___ +aQiaaa +aQiaa_ +aQia_a +aQia__ +aQi_aa +aQi_a_ +aQi__a +aQi___ +_Qpaaa +_Qpaa_ +_Qpa_a +_Qpa__ +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qiaaa +_Qiaa_ +_Qia_a +_Qia__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++aQpaab +aQpaab +aQpaa_ +aQpa_b +aQpa__ +aQp_ab +aQp_a_ +aQp__b +aQp___ +aQiaab +aQiaa_ +aQia_b +aQia__ +aQi_ab +aQi_a_ +aQi__b +aQi___ +_Qpaab +_Qpaa_ +_Qpa_b +_Qpa__ +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qiaab +_Qiaa_ +_Qia_b +_Qia__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++aQpab_ +aQpab_ +aQpa__ +aQp_b_ +aQp___ +aQiab_ +aQia__ +aQi_b_ +aQi___ +_Qpab_ +_Qpa__ +_Qp_b_ +_Qp___ +_Qiab_ +_Qia__ +_Qi_b_ +_Qi___
++aQpaba +aQpaba +aQpab_ +aQpa_a +aQpa__ +aQp_ba +aQp_b_ +aQp__a +aQp___ +aQiaba +aQiab_ +aQia_a +aQia__ +aQi_ba +aQi_b_ +aQi__a +aQi___ +_Qpaba +_Qpab_ +_Qpa_a +_Qpa__ +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qiaba +_Qiab_ +_Qia_a +_Qia__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++aQpabb +aQpabb +aQpab_ +aQpa_b +aQpa__ +aQp_bb +aQp_b_ +aQp__b +aQp___ +aQiabb +aQiab_ +aQia_b +aQia__ +aQi_bb +aQi_b_ +aQi__b +aQi___ +_Qpabb +_Qpab_ +_Qpa_b +_Qpa__ +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qiabb +_Qiab_ +_Qia_b +_Qia__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++aQpb__ +aQpb__ +aQp___ +aQib__ +aQi___ +_Qpb__ +_Qp___ +_Qib__ +_Qi___
++aQpb_a +aQpb_a +aQpb__ +aQp__a +aQp___ +aQib_a +aQib__ +aQi__a +aQi___ +_Qpb_a +_Qpb__ +_Qp__a +_Qp___ +_Qib_a +_Qib__ +_Qi__a +_Qi___
++aQpb_b +aQpb_b +aQpb__ +aQp__b +aQp___ +aQib_b +aQib__ +aQi__b +aQi___ +_Qpb_b +_Qpb__ +_Qp__b +_Qp___ +_Qib_b +_Qib__ +_Qi__b +_Qi___
++aQpba_ +aQpba_ +aQpb__ +aQp_a_ +aQp___ +aQiba_ +aQib__ +aQi_a_ +aQi___ +_Qpba_ +_Qpb__ +_Qp_a_ +_Qp___ +_Qiba_ +_Qib__ +_Qi_a_ +_Qi___
++aQpbaa +aQpbaa +aQpba_ +aQpb_a +aQpb__ +aQp_aa +aQp_a_ +aQp__a +aQp___ +aQibaa +aQiba_ +aQib_a +aQib__ +aQi_aa +aQi_a_ +aQi__a +aQi___ +_Qpbaa +_Qpba_ +_Qpb_a +_Qpb__ +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qibaa +_Qiba_ +_Qib_a +_Qib__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++aQpbab +aQpbab +aQpba_ +aQpb_b +aQpb__ +aQp_ab +aQp_a_ +aQp__b +aQp___ +aQibab +aQiba_ +aQib_b +aQib__ +aQi_ab +aQi_a_ +aQi__b +aQi___ +_Qpbab +_Qpba_ +_Qpb_b +_Qpb__ +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qibab +_Qiba_ +_Qib_b +_Qib__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++aQpbb_ +aQpbb_ +aQpb__ +aQp_b_ +aQp___ +aQibb_ +aQib__ +aQi_b_ +aQi___ +_Qpbb_ +_Qpb__ +_Qp_b_ +_Qp___ +_Qibb_ +_Qib__ +_Qi_b_ +_Qi___
++aQpbba +aQpbba +aQpbb_ +aQpb_a +aQpb__ +aQp_ba +aQp_b_ +aQp__a +aQp___ +aQibba +aQibb_ +aQib_a +aQib__ +aQi_ba +aQi_b_ +aQi__a +aQi___ +_Qpbba +_Qpbb_ +_Qpb_a +_Qpb__ +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qibba +_Qibb_ +_Qib_a +_Qib__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++aQpbbb +aQpbbb +aQpbb_ +aQpb_b +aQpb__ +aQp_bb +aQp_b_ +aQp__b +aQp___ +aQibbb +aQibb_ +aQib_b +aQib__ +aQi_bb +aQi_b_ +aQi__b +aQi___ +_Qpbbb +_Qpbb_ +_Qpb_b +_Qpb__ +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qibbb +_Qibb_ +_Qib_b +_Qib__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++bPi___ +bPi___ +_Pi___
++bPi__a +bPi__a +bPi___ +_Pi__a +_Pi___
++bPi__b +bPi__b +bPi___ +_Pi__b +_Pi___
++bPi_a_ +bPi_a_ +bPi___ +_Pi_a_ +_Pi___
++bPi_aa +bPi_aa +bPi_a_ +bPi__a +bPi___ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++bPi_ab +bPi_ab +bPi_a_ +bPi__b +bPi___ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++bPi_b_ +bPi_b_ +bPi___ +_Pi_b_ +_Pi___
++bPi_ba +bPi_ba +bPi_b_ +bPi__a +bPi___ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++bPi_bb +bPi_bb +bPi_b_ +bPi__b +bPi___ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++bPia__ +bPia__ +bPi___ +_Pia__ +_Pi___
++bPia_a +bPia_a +bPia__ +bPi__a +bPi___ +_Pia_a +_Pia__ +_Pi__a +_Pi___
++bPia_b +bPia_b +bPia__ +bPi__b +bPi___ +_Pia_b +_Pia__ +_Pi__b +_Pi___
++bPiaa_ +bPiaa_ +bPia__ +bPi_a_ +bPi___ +_Piaa_ +_Pia__ +_Pi_a_ +_Pi___
++bPiaaa +bPiaaa +bPiaa_ +bPia_a +bPia__ +bPi_aa +bPi_a_ +bPi__a +bPi___ +_Piaaa +_Piaa_ +_Pia_a +_Pia__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++bPiaab +bPiaab +bPiaa_ +bPia_b +bPia__ +bPi_ab +bPi_a_ +bPi__b +bPi___ +_Piaab +_Piaa_ +_Pia_b +_Pia__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++bPiab_ +bPiab_ +bPia__ +bPi_b_ +bPi___ +_Piab_ +_Pia__ +_Pi_b_ +_Pi___
++bPiaba +bPiaba +bPiab_ +bPia_a +bPia__ +bPi_ba +bPi_b_ +bPi__a +bPi___ +_Piaba +_Piab_ +_Pia_a +_Pia__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++bPiabb +bPiabb +bPiab_ +bPia_b +bPia__ +bPi_bb +bPi_b_ +bPi__b +bPi___ +_Piabb +_Piab_ +_Pia_b +_Pia__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++bPib__ +bPib__ +bPi___ +_Pib__ +_Pi___
++bPib_a +bPib_a +bPib__ +bPi__a +bPi___ +_Pib_a +_Pib__ +_Pi__a +_Pi___
++bPib_b +bPib_b +bPib__ +bPi__b +bPi___ +_Pib_b +_Pib__ +_Pi__b +_Pi___
++bPiba_ +bPiba_ +bPib__ +bPi_a_ +bPi___ +_Piba_ +_Pib__ +_Pi_a_ +_Pi___
++bPibaa +bPibaa +bPiba_ +bPib_a +bPib__ +bPi_aa +bPi_a_ +bPi__a +bPi___ +_Pibaa +_Piba_ +_Pib_a +_Pib__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++bPibab +bPibab +bPiba_ +bPib_b +bPib__ +bPi_ab +bPi_a_ +bPi__b +bPi___ +_Pibab +_Piba_ +_Pib_b +_Pib__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++bPibb_ +bPibb_ +bPib__ +bPi_b_ +bPi___ +_Pibb_ +_Pib__ +_Pi_b_ +_Pi___
++bPibba +bPibba +bPibb_ +bPib_a +bPib__ +bPi_ba +bPi_b_ +bPi__a +bPi___ +_Pibba +_Pibb_ +_Pib_a +_Pib__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++bPibbb +bPibbb +bPibb_ +bPib_b +bPib__ +bPi_bb +bPi_b_ +bPi__b +bPi___ +_Pibbb +_Pibb_ +_Pib_b +_Pib__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++bPp___ +bPp___ +bPi___ +_Pp___ +_Pi___
++bPp__a +bPp__a +bPp___ +bPi__a +bPi___ +_Pp__a +_Pp___ +_Pi__a +_Pi___
++bPp__b +bPp__b +bPp___ +bPi__b +bPi___ +_Pp__b +_Pp___ +_Pi__b +_Pi___
++bPp_a_ +bPp_a_ +bPp___ +bPi_a_ +bPi___ +_Pp_a_ +_Pp___ +_Pi_a_ +_Pi___
++bPp_aa +bPp_aa +bPp_a_ +bPp__a +bPp___ +bPi_aa +bPi_a_ +bPi__a +bPi___ +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++bPp_ab +bPp_ab +bPp_a_ +bPp__b +bPp___ +bPi_ab +bPi_a_ +bPi__b +bPi___ +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++bPp_b_ +bPp_b_ +bPp___ +bPi_b_ +bPi___ +_Pp_b_ +_Pp___ +_Pi_b_ +_Pi___
++bPp_ba +bPp_ba +bPp_b_ +bPp__a +bPp___ +bPi_ba +bPi_b_ +bPi__a +bPi___ +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++bPp_bb +bPp_bb +bPp_b_ +bPp__b +bPp___ +bPi_bb +bPi_b_ +bPi__b +bPi___ +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++bPpa__ +bPpa__ +bPp___ +bPia__ +bPi___ +_Ppa__ +_Pp___ +_Pia__ +_Pi___
++bPpa_a +bPpa_a +bPpa__ +bPp__a +bPp___ +bPia_a +bPia__ +bPi__a +bPi___ +_Ppa_a +_Ppa__ +_Pp__a +_Pp___ +_Pia_a +_Pia__ +_Pi__a +_Pi___
++bPpa_b +bPpa_b +bPpa__ +bPp__b +bPp___ +bPia_b +bPia__ +bPi__b +bPi___ +_Ppa_b +_Ppa__ +_Pp__b +_Pp___ +_Pia_b +_Pia__ +_Pi__b +_Pi___
++bPpaa_ +bPpaa_ +bPpa__ +bPp_a_ +bPp___ +bPiaa_ +bPia__ +bPi_a_ +bPi___ +_Ppaa_ +_Ppa__ +_Pp_a_ +_Pp___ +_Piaa_ +_Pia__ +_Pi_a_ +_Pi___
++bPpaaa +bPpaaa +bPpaa_ +bPpa_a +bPpa__ +bPp_aa +bPp_a_ +bPp__a +bPp___ +bPiaaa +bPiaa_ +bPia_a +bPia__ +bPi_aa +bPi_a_ +bPi__a +bPi___ +_Ppaaa +_Ppaa_ +_Ppa_a +_Ppa__ +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Piaaa +_Piaa_ +_Pia_a +_Pia__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++bPpaab +bPpaab +bPpaa_ +bPpa_b +bPpa__ +bPp_ab +bPp_a_ +bPp__b +bPp___ +bPiaab +bPiaa_ +bPia_b +bPia__ +bPi_ab +bPi_a_ +bPi__b +bPi___ +_Ppaab +_Ppaa_ +_Ppa_b +_Ppa__ +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Piaab +_Piaa_ +_Pia_b +_Pia__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++bPpab_ +bPpab_ +bPpa__ +bPp_b_ +bPp___ +bPiab_ +bPia__ +bPi_b_ +bPi___ +_Ppab_ +_Ppa__ +_Pp_b_ +_Pp___ +_Piab_ +_Pia__ +_Pi_b_ +_Pi___
++bPpaba +bPpaba +bPpab_ +bPpa_a +bPpa__ +bPp_ba +bPp_b_ +bPp__a +bPp___ +bPiaba +bPiab_ +bPia_a +bPia__ +bPi_ba +bPi_b_ +bPi__a +bPi___ +_Ppaba +_Ppab_ +_Ppa_a +_Ppa__ +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Piaba +_Piab_ +_Pia_a +_Pia__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++bPpabb +bPpabb +bPpab_ +bPpa_b +bPpa__ +bPp_bb +bPp_b_ +bPp__b +bPp___ +bPiabb +bPiab_ +bPia_b +bPia__ +bPi_bb +bPi_b_ +bPi__b +bPi___ +_Ppabb +_Ppab_ +_Ppa_b +_Ppa__ +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Piabb +_Piab_ +_Pia_b +_Pia__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++bPpb__ +bPpb__ +bPp___ +bPib__ +bPi___ +_Ppb__ +_Pp___ +_Pib__ +_Pi___
++bPpb_a +bPpb_a +bPpb__ +bPp__a +bPp___ +bPib_a +bPib__ +bPi__a +bPi___ +_Ppb_a +_Ppb__ +_Pp__a +_Pp___ +_Pib_a +_Pib__ +_Pi__a +_Pi___
++bPpb_b +bPpb_b +bPpb__ +bPp__b +bPp___ +bPib_b +bPib__ +bPi__b +bPi___ +_Ppb_b +_Ppb__ +_Pp__b +_Pp___ +_Pib_b +_Pib__ +_Pi__b +_Pi___
++bPpba_ +bPpba_ +bPpb__ +bPp_a_ +bPp___ +bPiba_ +bPib__ +bPi_a_ +bPi___ +_Ppba_ +_Ppb__ +_Pp_a_ +_Pp___ +_Piba_ +_Pib__ +_Pi_a_ +_Pi___
++bPpbaa +bPpbaa +bPpba_ +bPpb_a +bPpb__ +bPp_aa +bPp_a_ +bPp__a +bPp___ +bPibaa +bPiba_ +bPib_a +bPib__ +bPi_aa +bPi_a_ +bPi__a +bPi___ +_Ppbaa +_Ppba_ +_Ppb_a +_Ppb__ +_Pp_aa +_Pp_a_ +_Pp__a +_Pp___ +_Pibaa +_Piba_ +_Pib_a +_Pib__ +_Pi_aa +_Pi_a_ +_Pi__a +_Pi___
++bPpbab +bPpbab +bPpba_ +bPpb_b +bPpb__ +bPp_ab +bPp_a_ +bPp__b +bPp___ +bPibab +bPiba_ +bPib_b +bPib__ +bPi_ab +bPi_a_ +bPi__b +bPi___ +_Ppbab +_Ppba_ +_Ppb_b +_Ppb__ +_Pp_ab +_Pp_a_ +_Pp__b +_Pp___ +_Pibab +_Piba_ +_Pib_b +_Pib__ +_Pi_ab +_Pi_a_ +_Pi__b +_Pi___
++bPpbb_ +bPpbb_ +bPpb__ +bPp_b_ +bPp___ +bPibb_ +bPib__ +bPi_b_ +bPi___ +_Ppbb_ +_Ppb__ +_Pp_b_ +_Pp___ +_Pibb_ +_Pib__ +_Pi_b_ +_Pi___
++bPpbba +bPpbba +bPpbb_ +bPpb_a +bPpb__ +bPp_ba +bPp_b_ +bPp__a +bPp___ +bPibba +bPibb_ +bPib_a +bPib__ +bPi_ba +bPi_b_ +bPi__a +bPi___ +_Ppbba +_Ppbb_ +_Ppb_a +_Ppb__ +_Pp_ba +_Pp_b_ +_Pp__a +_Pp___ +_Pibba +_Pibb_ +_Pib_a +_Pib__ +_Pi_ba +_Pi_b_ +_Pi__a +_Pi___
++bPpbbb +bPpbbb +bPpbb_ +bPpb_b +bPpb__ +bPp_bb +bPp_b_ +bPp__b +bPp___ +bPibbb +bPibb_ +bPib_b +bPib__ +bPi_bb +bPi_b_ +bPi__b +bPi___ +_Ppbbb +_Ppbb_ +_Ppb_b +_Ppb__ +_Pp_bb +_Pp_b_ +_Pp__b +_Pp___ +_Pibbb +_Pibb_ +_Pib_b +_Pib__ +_Pi_bb +_Pi_b_ +_Pi__b +_Pi___
++bQi___ +bQi___ +_Qi___
++bQi__a +bQi__a +bQi___ +_Qi__a +_Qi___
++bQi__b +bQi__b +bQi___ +_Qi__b +_Qi___
++bQi_a_ +bQi_a_ +bQi___ +_Qi_a_ +_Qi___
++bQi_aa +bQi_aa +bQi_a_ +bQi__a +bQi___ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++bQi_ab +bQi_ab +bQi_a_ +bQi__b +bQi___ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++bQi_b_ +bQi_b_ +bQi___ +_Qi_b_ +_Qi___
++bQi_ba +bQi_ba +bQi_b_ +bQi__a +bQi___ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++bQi_bb +bQi_bb +bQi_b_ +bQi__b +bQi___ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++bQia__ +bQia__ +bQi___ +_Qia__ +_Qi___
++bQia_a +bQia_a +bQia__ +bQi__a +bQi___ +_Qia_a +_Qia__ +_Qi__a +_Qi___
++bQia_b +bQia_b +bQia__ +bQi__b +bQi___ +_Qia_b +_Qia__ +_Qi__b +_Qi___
++bQiaa_ +bQiaa_ +bQia__ +bQi_a_ +bQi___ +_Qiaa_ +_Qia__ +_Qi_a_ +_Qi___
++bQiaaa +bQiaaa +bQiaa_ +bQia_a +bQia__ +bQi_aa +bQi_a_ +bQi__a +bQi___ +_Qiaaa +_Qiaa_ +_Qia_a +_Qia__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++bQiaab +bQiaab +bQiaa_ +bQia_b +bQia__ +bQi_ab +bQi_a_ +bQi__b +bQi___ +_Qiaab +_Qiaa_ +_Qia_b +_Qia__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++bQiab_ +bQiab_ +bQia__ +bQi_b_ +bQi___ +_Qiab_ +_Qia__ +_Qi_b_ +_Qi___
++bQiaba +bQiaba +bQiab_ +bQia_a +bQia__ +bQi_ba +bQi_b_ +bQi__a +bQi___ +_Qiaba +_Qiab_ +_Qia_a +_Qia__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++bQiabb +bQiabb +bQiab_ +bQia_b +bQia__ +bQi_bb +bQi_b_ +bQi__b +bQi___ +_Qiabb +_Qiab_ +_Qia_b +_Qia__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++bQib__ +bQib__ +bQi___ +_Qib__ +_Qi___
++bQib_a +bQib_a +bQib__ +bQi__a +bQi___ +_Qib_a +_Qib__ +_Qi__a +_Qi___
++bQib_b +bQib_b +bQib__ +bQi__b +bQi___ +_Qib_b +_Qib__ +_Qi__b +_Qi___
++bQiba_ +bQiba_ +bQib__ +bQi_a_ +bQi___ +_Qiba_ +_Qib__ +_Qi_a_ +_Qi___
++bQibaa +bQibaa +bQiba_ +bQib_a +bQib__ +bQi_aa +bQi_a_ +bQi__a +bQi___ +_Qibaa +_Qiba_ +_Qib_a +_Qib__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++bQibab +bQibab +bQiba_ +bQib_b +bQib__ +bQi_ab +bQi_a_ +bQi__b +bQi___ +_Qibab +_Qiba_ +_Qib_b +_Qib__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++bQibb_ +bQibb_ +bQib__ +bQi_b_ +bQi___ +_Qibb_ +_Qib__ +_Qi_b_ +_Qi___
++bQibba +bQibba +bQibb_ +bQib_a +bQib__ +bQi_ba +bQi_b_ +bQi__a +bQi___ +_Qibba +_Qibb_ +_Qib_a +_Qib__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++bQibbb +bQibbb +bQibb_ +bQib_b +bQib__ +bQi_bb +bQi_b_ +bQi__b +bQi___ +_Qibbb +_Qibb_ +_Qib_b +_Qib__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++bQp___ +bQp___ +bQi___ +_Qp___ +_Qi___
++bQp__a +bQp__a +bQp___ +bQi__a +bQi___ +_Qp__a +_Qp___ +_Qi__a +_Qi___
++bQp__b +bQp__b +bQp___ +bQi__b +bQi___ +_Qp__b +_Qp___ +_Qi__b +_Qi___
++bQp_a_ +bQp_a_ +bQp___ +bQi_a_ +bQi___ +_Qp_a_ +_Qp___ +_Qi_a_ +_Qi___
++bQp_aa +bQp_aa +bQp_a_ +bQp__a +bQp___ +bQi_aa +bQi_a_ +bQi__a +bQi___ +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++bQp_ab +bQp_ab +bQp_a_ +bQp__b +bQp___ +bQi_ab +bQi_a_ +bQi__b +bQi___ +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++bQp_b_ +bQp_b_ +bQp___ +bQi_b_ +bQi___ +_Qp_b_ +_Qp___ +_Qi_b_ +_Qi___
++bQp_ba +bQp_ba +bQp_b_ +bQp__a +bQp___ +bQi_ba +bQi_b_ +bQi__a +bQi___ +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++bQp_bb +bQp_bb +bQp_b_ +bQp__b +bQp___ +bQi_bb +bQi_b_ +bQi__b +bQi___ +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++bQpa__ +bQpa__ +bQp___ +bQia__ +bQi___ +_Qpa__ +_Qp___ +_Qia__ +_Qi___
++bQpa_a +bQpa_a +bQpa__ +bQp__a +bQp___ +bQia_a +bQia__ +bQi__a +bQi___ +_Qpa_a +_Qpa__ +_Qp__a +_Qp___ +_Qia_a +_Qia__ +_Qi__a +_Qi___
++bQpa_b +bQpa_b +bQpa__ +bQp__b +bQp___ +bQia_b +bQia__ +bQi__b +bQi___ +_Qpa_b +_Qpa__ +_Qp__b +_Qp___ +_Qia_b +_Qia__ +_Qi__b +_Qi___
++bQpaa_ +bQpaa_ +bQpa__ +bQp_a_ +bQp___ +bQiaa_ +bQia__ +bQi_a_ +bQi___ +_Qpaa_ +_Qpa__ +_Qp_a_ +_Qp___ +_Qiaa_ +_Qia__ +_Qi_a_ +_Qi___
++bQpaaa +bQpaaa +bQpaa_ +bQpa_a +bQpa__ +bQp_aa +bQp_a_ +bQp__a +bQp___ +bQiaaa +bQiaa_ +bQia_a +bQia__ +bQi_aa +bQi_a_ +bQi__a +bQi___ +_Qpaaa +_Qpaa_ +_Qpa_a +_Qpa__ +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qiaaa +_Qiaa_ +_Qia_a +_Qia__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++bQpaab +bQpaab +bQpaa_ +bQpa_b +bQpa__ +bQp_ab +bQp_a_ +bQp__b +bQp___ +bQiaab +bQiaa_ +bQia_b +bQia__ +bQi_ab +bQi_a_ +bQi__b +bQi___ +_Qpaab +_Qpaa_ +_Qpa_b +_Qpa__ +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qiaab +_Qiaa_ +_Qia_b +_Qia__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++bQpab_ +bQpab_ +bQpa__ +bQp_b_ +bQp___ +bQiab_ +bQia__ +bQi_b_ +bQi___ +_Qpab_ +_Qpa__ +_Qp_b_ +_Qp___ +_Qiab_ +_Qia__ +_Qi_b_ +_Qi___
++bQpaba +bQpaba +bQpab_ +bQpa_a +bQpa__ +bQp_ba +bQp_b_ +bQp__a +bQp___ +bQiaba +bQiab_ +bQia_a +bQia__ +bQi_ba +bQi_b_ +bQi__a +bQi___ +_Qpaba +_Qpab_ +_Qpa_a +_Qpa__ +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qiaba +_Qiab_ +_Qia_a +_Qia__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++bQpabb +bQpabb +bQpab_ +bQpa_b +bQpa__ +bQp_bb +bQp_b_ +bQp__b +bQp___ +bQiabb +bQiab_ +bQia_b +bQia__ +bQi_bb +bQi_b_ +bQi__b +bQi___ +_Qpabb +_Qpab_ +_Qpa_b +_Qpa__ +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qiabb +_Qiab_ +_Qia_b +_Qia__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
++bQpb__ +bQpb__ +bQp___ +bQib__ +bQi___ +_Qpb__ +_Qp___ +_Qib__ +_Qi___
++bQpb_a +bQpb_a +bQpb__ +bQp__a +bQp___ +bQib_a +bQib__ +bQi__a +bQi___ +_Qpb_a +_Qpb__ +_Qp__a +_Qp___ +_Qib_a +_Qib__ +_Qi__a +_Qi___
++bQpb_b +bQpb_b +bQpb__ +bQp__b +bQp___ +bQib_b +bQib__ +bQi__b +bQi___ +_Qpb_b +_Qpb__ +_Qp__b +_Qp___ +_Qib_b +_Qib__ +_Qi__b +_Qi___
++bQpba_ +bQpba_ +bQpb__ +bQp_a_ +bQp___ +bQiba_ +bQib__ +bQi_a_ +bQi___ +_Qpba_ +_Qpb__ +_Qp_a_ +_Qp___ +_Qiba_ +_Qib__ +_Qi_a_ +_Qi___
++bQpbaa +bQpbaa +bQpba_ +bQpb_a +bQpb__ +bQp_aa +bQp_a_ +bQp__a +bQp___ +bQibaa +bQiba_ +bQib_a +bQib__ +bQi_aa +bQi_a_ +bQi__a +bQi___ +_Qpbaa +_Qpba_ +_Qpb_a +_Qpb__ +_Qp_aa +_Qp_a_ +_Qp__a +_Qp___ +_Qibaa +_Qiba_ +_Qib_a +_Qib__ +_Qi_aa +_Qi_a_ +_Qi__a +_Qi___
++bQpbab +bQpbab +bQpba_ +bQpb_b +bQpb__ +bQp_ab +bQp_a_ +bQp__b +bQp___ +bQibab +bQiba_ +bQib_b +bQib__ +bQi_ab +bQi_a_ +bQi__b +bQi___ +_Qpbab +_Qpba_ +_Qpb_b +_Qpb__ +_Qp_ab +_Qp_a_ +_Qp__b +_Qp___ +_Qibab +_Qiba_ +_Qib_b +_Qib__ +_Qi_ab +_Qi_a_ +_Qi__b +_Qi___
++bQpbb_ +bQpbb_ +bQpb__ +bQp_b_ +bQp___ +bQibb_ +bQib__ +bQi_b_ +bQi___ +_Qpbb_ +_Qpb__ +_Qp_b_ +_Qp___ +_Qibb_ +_Qib__ +_Qi_b_ +_Qi___
++bQpbba +bQpbba +bQpbb_ +bQpb_a +bQpb__ +bQp_ba +bQp_b_ +bQp__a +bQp___ +bQibba +bQibb_ +bQib_a +bQib__ +bQi_ba +bQi_b_ +bQi__a +bQi___ +_Qpbba +_Qpbb_ +_Qpb_a +_Qpb__ +_Qp_ba +_Qp_b_ +_Qp__a +_Qp___ +_Qibba +_Qibb_ +_Qib_a +_Qib__ +_Qi_ba +_Qi_b_ +_Qi__a +_Qi___
++bQpbbb +bQpbbb +bQpbb_ +bQpb_b +bQpb__ +bQp_bb +bQp_b_ +bQp__b +bQp___ +bQibbb +bQibb_ +bQib_b +bQib__ +bQi_bb +bQi_b_ +bQi__b +bQi___ +_Qpbbb +_Qpbb_ +_Qpb_b +_Qpb__ +_Qp_bb +_Qp_b_ +_Qp__b +_Qp___ +_Qibbb +_Qibb_ +_Qib_b +_Qib__ +_Qi_bb +_Qi_b_ +_Qi__b +_Qi___
+-_Pi___ -_Pi___ -_Pi__a -_Pi__b -_Pi_a_ -_Pi_aa -_Pi_ab -_Pi_b_ -_Pi_ba -_Pi_bb -_Pia__ -_Pia_a -_Pia_b -_Piaa_ -_Piaaa -_Piaab -_Piab_ -_Piaba -_Piabb -_Pib__ -_Pib_a -_Pib_b -_Piba_ -_Pibaa -_Pibab -_Pibb_ -_Pibba -_Pibbb -_Pp___ -_Pp__a -_Pp__b -_Pp_a_ -_Pp_aa -_Pp_ab -_Pp_b_ -_Pp_ba -_Pp_bb -_Ppa__ -_Ppa_a -_Ppa_b -_Ppaa_ -_Ppaaa -_Ppaab -_Ppab_ -_Ppaba -_Ppabb -_Ppb__ -_Ppb_a -_Ppb_b -_Ppba_ -_Ppbaa -_Ppbab -_Ppbb_ -_Ppbba -_Ppbbb -aPi___ -aPi__a -aPi__b -aPi_a_ -aPi_aa -aPi_ab -aPi_b_ -aPi_ba -aPi_bb -aPia__ -aPia_a -aPia_b -aPiaa_ -aPiaaa -aPiaab -aPiab_ -aPiaba -aPiabb -aPib__ -aPib_a -aPib_b -aPiba_ -aPibaa -aPibab -aPibb_ -aPibba -aPibbb -aPp___ -aPp__a -aPp__b -aPp_a_ -aPp_aa -aPp_ab -aPp_b_ -aPp_ba -aPp_bb -aPpa__ -aPpa_a -aPpa_b -aPpaa_ -aPpaaa -aPpaab -aPpab_ -aPpaba -aPpabb -aPpb__ -aPpb_a -aPpb_b -aPpba_ -aPpbaa -aPpbab -aPpbb_ -aPpbba -aPpbbb -bPi___ -bPi__a -bPi__b -bPi_a_ -bPi_aa -bPi_ab -bPi_b_ -bPi_ba -bPi_bb -bPia__ -bPia_a -bPia_b -bPiaa_ -bPiaaa -bPiaab -bPiab_ -bPiaba -bPiabb -bPib__ -bPib_a -bPib_b -bPiba_ -bPibaa -bPibab -bPibb_ -bPibba -bPibbb -bPp___ -bPp__a -bPp__b -bPp_a_ -bPp_aa -bPp_ab -bPp_b_ -bPp_ba -bPp_bb -bPpa__ -bPpa_a -bPpa_b -bPpaa_ -bPpaaa -bPpaab -bPpab_ -bPpaba -bPpabb -bPpb__ -bPpb_a -bPpb_b -bPpba_ -bPpbaa -bPpbab -bPpbb_ -bPpbba -bPpbbb
+-_Pi__a -_Pi__a -_Pi_aa -_Pi_ba -_Pia_a -_Piaaa -_Piaba -_Pib_a -_Pibaa -_Pibba -_Pp__a -_Pp_aa -_Pp_ba -_Ppa_a -_Ppaaa -_Ppaba -_Ppb_a -_Ppbaa -_Ppbba -aPi__a -aPi_aa -aPi_ba -aPia_a -aPiaaa -aPiaba -aPib_a -aPibaa -aPibba -aPp__a -aPp_aa -aPp_ba -aPpa_a -aPpaaa -aPpaba -aPpb_a -aPpbaa -aPpbba -bPi__a -bPi_aa -bPi_ba -bPia_a -bPiaaa -bPiaba -bPib_a -bPibaa -bPibba -bPp__a -bPp_aa -bPp_ba -bPpa_a -bPpaaa -bPpaba -bPpb_a -bPpbaa -bPpbba
+-_Pi__b -_Pi__b -_Pi_ab -_Pi_bb -_Pia_b -_Piaab -_Piabb -_Pib_b -_Pibab -_Pibbb -_Pp__b -_Pp_ab -_Pp_bb -_Ppa_b -_Ppaab -_Ppabb -_Ppb_b -_Ppbab -_Ppbbb -aPi__b -aPi_ab -aPi_bb -aPia_b -aPiaab -aPiabb -aPib_b -aPibab -aPibbb -aPp__b -aPp_ab -aPp_bb -aPpa_b -aPpaab -aPpabb -aPpb_b -aPpbab -aPpbbb -bPi__b -bPi_ab -bPi_bb -bPia_b -bPiaab -bPiabb -bPib_b -bPibab -bPibbb -bPp__b -bPp_ab -bPp_bb -bPpa_b -bPpaab -bPpabb -bPpb_b -bPpbab -bPpbbb
+-_Pi_a_ -_Pi_a_ -_Pi_aa -_Pi_ab -_Piaa_ -_Piaaa -_Piaab -_Piba_ -_Pibaa -_Pibab -_Pp_a_ -_Pp_aa -_Pp_ab -_Ppaa_ -_Ppaaa -_Ppaab -_Ppba_ -_Ppbaa -_Ppbab -aPi_a_ -aPi_aa -aPi_ab -aPiaa_ -aPiaaa -aPiaab -aPiba_ -aPibaa -aPibab -aPp_a_ -aPp_aa -aPp_ab -aPpaa_ -aPpaaa -aPpaab -aPpba_ -aPpbaa -aPpbab -bPi_a_ -bPi_aa -bPi_ab -bPiaa_ -bPiaaa -bPiaab -bPiba_ -bPibaa -bPibab -bPp_a_ -bPp_aa -bPp_ab -bPpaa_ -bPpaaa -bPpaab -bPpba_ -bPpbaa -bPpbab
+-_Pi_aa -_Pi_aa -_Piaaa -_Pibaa -_Pp_aa -_Ppaaa -_Ppbaa -aPi_aa -aPiaaa -aPibaa -aPp_aa -aPpaaa -aPpbaa -bPi_aa -bPiaaa -bPibaa -bPp_aa -bPpaaa -bPpbaa
+-_Pi_ab -_Pi_ab -_Piaab -_Pibab -_Pp_ab -_Ppaab -_Ppbab -aPi_ab -aPiaab -aPibab -aPp_ab -aPpaab -aPpbab -bPi_ab -bPiaab -bPibab -bPp_ab -bPpaab -bPpbab
+-_Pi_b_ -_Pi_b_ -_Pi_ba -_Pi_bb -_Piab_ -_Piaba -_Piabb -_Pibb_ -_Pibba -_Pibbb -_Pp_b_ -_Pp_ba -_Pp_bb -_Ppab_ -_Ppaba -_Ppabb -_Ppbb_ -_Ppbba -_Ppbbb -aPi_b_ -aPi_ba -aPi_bb -aPiab_ -aPiaba -aPiabb -aPibb_ -aPibba -aPibbb -aPp_b_ -aPp_ba -aPp_bb -aPpab_ -aPpaba -aPpabb -aPpbb_ -aPpbba -aPpbbb -bPi_b_ -bPi_ba -bPi_bb -bPiab_ -bPiaba -bPiabb -bPibb_ -bPibba -bPibbb -bPp_b_ -bPp_ba -bPp_bb -bPpab_ -bPpaba -bPpabb -bPpbb_ -bPpbba -bPpbbb
+-_Pi_ba -_Pi_ba -_Piaba -_Pibba -_Pp_ba -_Ppaba -_Ppbba -aPi_ba -aPiaba -aPibba -aPp_ba -aPpaba -aPpbba -bPi_ba -bPiaba -bPibba -bPp_ba -bPpaba -bPpbba
+-_Pi_bb -_Pi_bb -_Piabb -_Pibbb -_Pp_bb -_Ppabb -_Ppbbb -aPi_bb -aPiabb -aPibbb -aPp_bb -aPpabb -aPpbbb -bPi_bb -bPiabb -bPibbb -bPp_bb -bPpabb -bPpbbb
+-_Pia__ -_Pia__ -_Pia_a -_Pia_b -_Piaa_ -_Piaaa -_Piaab -_Piab_ -_Piaba -_Piabb -_Ppa__ -_Ppa_a -_Ppa_b -_Ppaa_ -_Ppaaa -_Ppaab -_Ppab_ -_Ppaba -_Ppabb -aPia__ -aPia_a -aPia_b -aPiaa_ -aPiaaa -aPiaab -aPiab_ -aPiaba -aPiabb -aPpa__ -aPpa_a -aPpa_b -aPpaa_ -aPpaaa -aPpaab -aPpab_ -aPpaba -aPpabb -bPia__ -bPia_a -bPia_b -bPiaa_ -bPiaaa -bPiaab -bPiab_ -bPiaba -bPiabb -bPpa__ -bPpa_a -bPpa_b -bPpaa_ -bPpaaa -bPpaab -bPpab_ -bPpaba -bPpabb
+-_Pia_a -_Pia_a -_Piaaa -_Piaba -_Ppa_a -_Ppaaa -_Ppaba -aPia_a -aPiaaa -aPiaba -aPpa_a -aPpaaa -aPpaba -bPia_a -bPiaaa -bPiaba -bPpa_a -bPpaaa -bPpaba
+-_Pia_b -_Pia_b -_Piaab -_Piabb -_Ppa_b -_Ppaab -_Ppabb -aPia_b -aPiaab -aPiabb -aPpa_b -aPpaab -aPpabb -bPia_b -bPiaab -bPiabb -bPpa_b -bPpaab -bPpabb
+-_Piaa_ -_Piaa_ -_Piaaa -_Piaab -_Ppaa_ -_Ppaaa -_Ppaab -aPiaa_ -aPiaaa -aPiaab -aPpaa_ -aPpaaa -aPpaab -bPiaa_ -bPiaaa -bPiaab -bPpaa_ -bPpaaa -bPpaab
+-_Piaaa -_Piaaa -_Ppaaa -aPiaaa -aPpaaa -bPiaaa -bPpaaa
+-_Piaab -_Piaab -_Ppaab -aPiaab -aPpaab -bPiaab -bPpaab
+-_Piab_ -_Piab_ -_Piaba -_Piabb -_Ppab_ -_Ppaba -_Ppabb -aPiab_ -aPiaba -aPiabb -aPpab_ -aPpaba -aPpabb -bPiab_ -bPiaba -bPiabb -bPpab_ -bPpaba -bPpabb
+-_Piaba -_Piaba -_Ppaba -aPiaba -aPpaba -bPiaba -bPpaba
+-_Piabb -_Piabb -_Ppabb -aPiabb -aPpabb -bPiabb -bPpabb
+-_Pib__ -_Pib__ -_Pib_a -_Pib_b -_Piba_ -_Pibaa -_Pibab -_Pibb_ -_Pibba -_Pibbb -_Ppb__ -_Ppb_a -_Ppb_b -_Ppba_ -_Ppbaa -_Ppbab -_Ppbb_ -_Ppbba -_Ppbbb -aPib__ -aPib_a -aPib_b -aPiba_ -aPibaa -aPibab -aPibb_ -aPibba -aPibbb -aPpb__ -aPpb_a -aPpb_b -aPpba_ -aPpbaa -aPpbab -aPpbb_ -aPpbba -aPpbbb -bPib__ -bPib_a -bPib_b -bPiba_ -bPibaa -bPibab -bPibb_ -bPibba -bPibbb -bPpb__ -bPpb_a -bPpb_b -bPpba_ -bPpbaa -bPpbab -bPpbb_ -bPpbba -bPpbbb
+-_Pib_a -_Pib_a -_Pibaa -_Pibba -_Ppb_a -_Ppbaa -_Ppbba -aPib_a -aPibaa -aPibba -aPpb_a -aPpbaa -aPpbba -bPib_a -bPibaa -bPibba -bPpb_a -bPpbaa -bPpbba
+-_Pib_b -_Pib_b -_Pibab -_Pibbb -_Ppb_b -_Ppbab -_Ppbbb -aPib_b -aPibab -aPibbb -aPpb_b -aPpbab -aPpbbb -bPib_b -bPibab -bPibbb -bPpb_b -bPpbab -bPpbbb
+-_Piba_ -_Piba_ -_Pibaa -_Pibab -_Ppba_ -_Ppbaa -_Ppbab -aPiba_ -aPibaa -aPibab -aPpba_ -aPpbaa -aPpbab -bPiba_ -bPibaa -bPibab -bPpba_ -bPpbaa -bPpbab
+-_Pibaa -_Pibaa -_Ppbaa -aPibaa -aPpbaa -bPibaa -bPpbaa
+-_Pibab -_Pibab -_Ppbab -aPibab -aPpbab -bPibab -bPpbab
+-_Pibb_ -_Pibb_ -_Pibba -_Pibbb -_Ppbb_ -_Ppbba -_Ppbbb -aPibb_ -aPibba -aPibbb -aPpbb_ -aPpbba -aPpbbb -bPibb_ -bPibba -bPibbb -bPpbb_ -bPpbba -bPpbbb
+-_Pibba -_Pibba -_Ppbba -aPibba -aPpbba -bPibba -bPpbba
+-_Pibbb -_Pibbb -_Ppbbb -aPibbb -aPpbbb -bPibbb -bPpbbb
+-_Pp___ -_Pp___ -_Pp__a -_Pp__b -_Pp_a_ -_Pp_aa -_Pp_ab -_Pp_b_ -_Pp_ba -_Pp_bb -_Ppa__ -_Ppa_a -_Ppa_b -_Ppaa_ -_Ppaaa -_Ppaab -_Ppab_ -_Ppaba -_Ppabb -_Ppb__ -_Ppb_a -_Ppb_b -_Ppba_ -_Ppbaa -_Ppbab -_Ppbb_ -_Ppbba -_Ppbbb -aPp___ -aPp__a -aPp__b -aPp_a_ -aPp_aa -aPp_ab -aPp_b_ -aPp_ba -aPp_bb -aPpa__ -aPpa_a -aPpa_b -aPpaa_ -aPpaaa -aPpaab -aPpab_ -aPpaba -aPpabb -aPpb__ -aPpb_a -aPpb_b -aPpba_ -aPpbaa -aPpbab -aPpbb_ -aPpbba -aPpbbb -bPp___ -bPp__a -bPp__b -bPp_a_ -bPp_aa -bPp_ab -bPp_b_ -bPp_ba -bPp_bb -bPpa__ -bPpa_a -bPpa_b -bPpaa_ -bPpaaa -bPpaab -bPpab_ -bPpaba -bPpabb -bPpb__ -bPpb_a -bPpb_b -bPpba_ -bPpbaa -bPpbab -bPpbb_ -bPpbba -bPpbbb
+-_Pp__a -_Pp__a -_Pp_aa -_Pp_ba -_Ppa_a -_Ppaaa -_Ppaba -_Ppb_a -_Ppbaa -_Ppbba -aPp__a -aPp_aa -aPp_ba -aPpa_a -aPpaaa -aPpaba -aPpb_a -aPpbaa -aPpbba -bPp__a -bPp_aa -bPp_ba -bPpa_a -bPpaaa -bPpaba -bPpb_a -bPpbaa -bPpbba
+-_Pp__b -_Pp__b -_Pp_ab -_Pp_bb -_Ppa_b -_Ppaab -_Ppabb -_Ppb_b -_Ppbab -_Ppbbb -aPp__b -aPp_ab -aPp_bb -aPpa_b -aPpaab -aPpabb -aPpb_b -aPpbab -aPpbbb -bPp__b -bPp_ab -bPp_bb -bPpa_b -bPpaab -bPpabb -bPpb_b -bPpbab -bPpbbb
+-_Pp_a_ -_Pp_a_ -_Pp_aa -_Pp_ab -_Ppaa_ -_Ppaaa -_Ppaab -_Ppba_ -_Ppbaa -_Ppbab -aPp_a_ -aPp_aa -aPp_ab -aPpaa_ -aPpaaa -aPpaab -aPpba_ -aPpbaa -aPpbab -bPp_a_ -bPp_aa -bPp_ab -bPpaa_ -bPpaaa -bPpaab -bPpba_ -bPpbaa -bPpbab
+-_Pp_aa -_Pp_aa -_Ppaaa -_Ppbaa -aPp_aa -aPpaaa -aPpbaa -bPp_aa -bPpaaa -bPpbaa
+-_Pp_ab -_Pp_ab -_Ppaab -_Ppbab -aPp_ab -aPpaab -aPpbab -bPp_ab -bPpaab -bPpbab
+-_Pp_b_ -_Pp_b_ -_Pp_ba -_Pp_bb -_Ppab_ -_Ppaba -_Ppabb -_Ppbb_ -_Ppbba -_Ppbbb -aPp_b_ -aPp_ba -aPp_bb -aPpab_ -aPpaba -aPpabb -aPpbb_ -aPpbba -aPpbbb -bPp_b_ -bPp_ba -bPp_bb -bPpab_ -bPpaba -bPpabb -bPpbb_ -bPpbba -bPpbbb
+-_Pp_ba -_Pp_ba -_Ppaba -_Ppbba -aPp_ba -aPpaba -aPpbba -bPp_ba -bPpaba -bPpbba
+-_Pp_bb -_Pp_bb -_Ppabb -_Ppbbb -aPp_bb -aPpabb -aPpbbb -bPp_bb -bPpabb -bPpbbb
+-_Ppa__ -_Ppa__ -_Ppa_a -_Ppa_b -_Ppaa_ -_Ppaaa -_Ppaab -_Ppab_ -_Ppaba -_Ppabb -aPpa__ -aPpa_a -aPpa_b -aPpaa_ -aPpaaa -aPpaab -aPpab_ -aPpaba -aPpabb -bPpa__ -bPpa_a -bPpa_b -bPpaa_ -bPpaaa -bPpaab -bPpab_ -bPpaba -bPpabb
+-_Ppa_a -_Ppa_a -_Ppaaa -_Ppaba -aPpa_a -aPpaaa -aPpaba -bPpa_a -bPpaaa -bPpaba
+-_Ppa_b -_Ppa_b -_Ppaab -_Ppabb -aPpa_b -aPpaab -aPpabb -bPpa_b -bPpaab -bPpabb
+-_Ppaa_ -_Ppaa_ -_Ppaaa -_Ppaab -aPpaa_ -aPpaaa -aPpaab -bPpaa_ -bPpaaa -bPpaab
+-_Ppaaa -_Ppaaa -aPpaaa -bPpaaa
+-_Ppaab -_Ppaab -aPpaab -bPpaab
+-_Ppab_ -_Ppab_ -_Ppaba -_Ppabb -aPpab_ -aPpaba -aPpabb -bPpab_ -bPpaba -bPpabb
+-_Ppaba -_Ppaba -aPpaba -bPpaba
+-_Ppabb -_Ppabb -aPpabb -bPpabb
+-_Ppb__ -_Ppb__ -_Ppb_a -_Ppb_b -_Ppba_ -_Ppbaa -_Ppbab -_Ppbb_ -_Ppbba -_Ppbbb -aPpb__ -aPpb_a -aPpb_b -aPpba_ -aPpbaa -aPpbab -aPpbb_ -aPpbba -aPpbbb -bPpb__ -bPpb_a -bPpb_b -bPpba_ -bPpbaa -bPpbab -bPpbb_ -bPpbba -bPpbbb
+-_Ppb_a -_Ppb_a -_Ppbaa -_Ppbba -aPpb_a -aPpbaa -aPpbba -bPpb_a -bPpbaa -bPpbba
+-_Ppb_b -_Ppb_b -_Ppbab -_Ppbbb -aPpb_b -aPpbab -aPpbbb -bPpb_b -bPpbab -bPpbbb
+-_Ppba_ -_Ppba_ -_Ppbaa -_Ppbab -aPpba_ -aPpbaa -aPpbab -bPpba_ -bPpbaa -bPpbab
+-_Ppbaa -_Ppbaa -aPpbaa -bPpbaa
+-_Ppbab -_Ppbab -aPpbab -bPpbab
+-_Ppbb_ -_Ppbb_ -_Ppbba -_Ppbbb -aPpbb_ -aPpbba -aPpbbb -bPpbb_ -bPpbba -bPpbbb
+-_Ppbba -_Ppbba -aPpbba -bPpbba
+-_Ppbbb -_Ppbbb -aPpbbb -bPpbbb
+-_Qi___ -_Qi___ -_Qi__a -_Qi__b -_Qi_a_ -_Qi_aa -_Qi_ab -_Qi_b_ -_Qi_ba -_Qi_bb -_Qia__ -_Qia_a -_Qia_b -_Qiaa_ -_Qiaaa -_Qiaab -_Qiab_ -_Qiaba -_Qiabb -_Qib__ -_Qib_a -_Qib_b -_Qiba_ -_Qibaa -_Qibab -_Qibb_ -_Qibba -_Qibbb -_Qp___ -_Qp__a -_Qp__b -_Qp_a_ -_Qp_aa -_Qp_ab -_Qp_b_ -_Qp_ba -_Qp_bb -_Qpa__ -_Qpa_a -_Qpa_b -_Qpaa_ -_Qpaaa -_Qpaab -_Qpab_ -_Qpaba -_Qpabb -_Qpb__ -_Qpb_a -_Qpb_b -_Qpba_ -_Qpbaa -_Qpbab -_Qpbb_ -_Qpbba -_Qpbbb -aQi___ -aQi__a -aQi__b -aQi_a_ -aQi_aa -aQi_ab -aQi_b_ -aQi_ba -aQi_bb -aQia__ -aQia_a -aQia_b -aQiaa_ -aQiaaa -aQiaab -aQiab_ -aQiaba -aQiabb -aQib__ -aQib_a -aQib_b -aQiba_ -aQibaa -aQibab -aQibb_ -aQibba -aQibbb -aQp___ -aQp__a -aQp__b -aQp_a_ -aQp_aa -aQp_ab -aQp_b_ -aQp_ba -aQp_bb -aQpa__ -aQpa_a -aQpa_b -aQpaa_ -aQpaaa -aQpaab -aQpab_ -aQpaba -aQpabb -aQpb__ -aQpb_a -aQpb_b -aQpba_ -aQpbaa -aQpbab -aQpbb_ -aQpbba -aQpbbb -bQi___ -bQi__a -bQi__b -bQi_a_ -bQi_aa -bQi_ab -bQi_b_ -bQi_ba -bQi_bb -bQia__ -bQia_a -bQia_b -bQiaa_ -bQiaaa -bQiaab -bQiab_ -bQiaba -bQiabb -bQib__ -bQib_a -bQib_b -bQiba_ -bQibaa -bQibab -bQibb_ -bQibba -bQibbb -bQp___ -bQp__a -bQp__b -bQp_a_ -bQp_aa -bQp_ab -bQp_b_ -bQp_ba -bQp_bb -bQpa__ -bQpa_a -bQpa_b -bQpaa_ -bQpaaa -bQpaab -bQpab_ -bQpaba -bQpabb -bQpb__ -bQpb_a -bQpb_b -bQpba_ -bQpbaa -bQpbab -bQpbb_ -bQpbba -bQpbbb
+-_Qi__a -_Qi__a -_Qi_aa -_Qi_ba -_Qia_a -_Qiaaa -_Qiaba -_Qib_a -_Qibaa -_Qibba -_Qp__a -_Qp_aa -_Qp_ba -_Qpa_a -_Qpaaa -_Qpaba -_Qpb_a -_Qpbaa -_Qpbba -aQi__a -aQi_aa -aQi_ba -aQia_a -aQiaaa -aQiaba -aQib_a -aQibaa -aQibba -aQp__a -aQp_aa -aQp_ba -aQpa_a -aQpaaa -aQpaba -aQpb_a -aQpbaa -aQpbba -bQi__a -bQi_aa -bQi_ba -bQia_a -bQiaaa -bQiaba -bQib_a -bQibaa -bQibba -bQp__a -bQp_aa -bQp_ba -bQpa_a -bQpaaa -bQpaba -bQpb_a -bQpbaa -bQpbba
+-_Qi__b -_Qi__b -_Qi_ab -_Qi_bb -_Qia_b -_Qiaab -_Qiabb -_Qib_b -_Qibab -_Qibbb -_Qp__b -_Qp_ab -_Qp_bb -_Qpa_b -_Qpaab -_Qpabb -_Qpb_b -_Qpbab -_Qpbbb -aQi__b -aQi_ab -aQi_bb -aQia_b -aQiaab -aQiabb -aQib_b -aQibab -aQibbb -aQp__b -aQp_ab -aQp_bb -aQpa_b -aQpaab -aQpabb -aQpb_b -aQpbab -aQpbbb -bQi__b -bQi_ab -bQi_bb -bQia_b -bQiaab -bQiabb -bQib_b -bQibab -bQibbb -bQp__b -bQp_ab -bQp_bb -bQpa_b -bQpaab -bQpabb -bQpb_b -bQpbab -bQpbbb
+-_Qi_a_ -_Qi_a_ -_Qi_aa -_Qi_ab -_Qiaa_ -_Qiaaa -_Qiaab -_Qiba_ -_Qibaa -_Qibab -_Qp_a_ -_Qp_aa -_Qp_ab -_Qpaa_ -_Qpaaa -_Qpaab -_Qpba_ -_Qpbaa -_Qpbab -aQi_a_ -aQi_aa -aQi_ab -aQiaa_ -aQiaaa -aQiaab -aQiba_ -aQibaa -aQibab -aQp_a_ -aQp_aa -aQp_ab -aQpaa_ -aQpaaa -aQpaab -aQpba_ -aQpbaa -aQpbab -bQi_a_ -bQi_aa -bQi_ab -bQiaa_ -bQiaaa -bQiaab -bQiba_ -bQibaa -bQibab -bQp_a_ -bQp_aa -bQp_ab -bQpaa_ -bQpaaa -bQpaab -bQpba_ -bQpbaa -bQpbab
+-_Qi_aa -_Qi_aa -_Qiaaa -_Qibaa -_Qp_aa -_Qpaaa -_Qpbaa -aQi_aa -aQiaaa -aQibaa -aQp_aa -aQpaaa -aQpbaa -bQi_aa -bQiaaa -bQibaa -bQp_aa -bQpaaa -bQpbaa
+-_Qi_ab -_Qi_ab -_Qiaab -_Qibab -_Qp_ab -_Qpaab -_Qpbab -aQi_ab -aQiaab -aQibab -aQp_ab -aQpaab -aQpbab -bQi_ab -bQiaab -bQibab -bQp_ab -bQpaab -bQpbab
+-_Qi_b_ -_Qi_b_ -_Qi_ba -_Qi_bb -_Qiab_ -_Qiaba -_Qiabb -_Qibb_ -_Qibba -_Qibbb -_Qp_b_ -_Qp_ba -_Qp_bb -_Qpab_ -_Qpaba -_Qpabb -_Qpbb_ -_Qpbba -_Qpbbb -aQi_b_ -aQi_ba -aQi_bb -aQiab_ -aQiaba -aQiabb -aQibb_ -aQibba -aQibbb -aQp_b_ -aQp_ba -aQp_bb -aQpab_ -aQpaba -aQpabb -aQpbb_ -aQpbba -aQpbbb -bQi_b_ -bQi_ba -bQi_bb -bQiab_ -bQiaba -bQiabb -bQibb_ -bQibba -bQibbb -bQp_b_ -bQp_ba -bQp_bb -bQpab_ -bQpaba -bQpabb -bQpbb_ -bQpbba -bQpbbb
+-_Qi_ba -_Qi_ba -_Qiaba -_Qibba -_Qp_ba -_Qpaba -_Qpbba -aQi_ba -aQiaba -aQibba -aQp_ba -aQpaba -aQpbba -bQi_ba -bQiaba -bQibba -bQp_ba -bQpaba -bQpbba
+-_Qi_bb -_Qi_bb -_Qiabb -_Qibbb -_Qp_bb -_Qpabb -_Qpbbb -aQi_bb -aQiabb -aQibbb -aQp_bb -aQpabb -aQpbbb -bQi_bb -bQiabb -bQibbb -bQp_bb -bQpabb -bQpbbb
+-_Qia__ -_Qia__ -_Qia_a -_Qia_b -_Qiaa_ -_Qiaaa -_Qiaab -_Qiab_ -_Qiaba -_Qiabb -_Qpa__ -_Qpa_a -_Qpa_b -_Qpaa_ -_Qpaaa -_Qpaab -_Qpab_ -_Qpaba -_Qpabb -aQia__ -aQia_a -aQia_b -aQiaa_ -aQiaaa -aQiaab -aQiab_ -aQiaba -aQiabb -aQpa__ -aQpa_a -aQpa_b -aQpaa_ -aQpaaa -aQpaab -aQpab_ -aQpaba -aQpabb -bQia__ -bQia_a -bQia_b -bQiaa_ -bQiaaa -bQiaab -bQiab_ -bQiaba -bQiabb -bQpa__ -bQpa_a -bQpa_b -bQpaa_ -bQpaaa -bQpaab -bQpab_ -bQpaba -bQpabb
+-_Qia_a -_Qia_a -_Qiaaa -_Qiaba -_Qpa_a -_Qpaaa -_Qpaba -aQia_a -aQiaaa -aQiaba -aQpa_a -aQpaaa -aQpaba -bQia_a -bQiaaa -bQiaba -bQpa_a -bQpaaa -bQpaba
+-_Qia_b -_Qia_b -_Qiaab -_Qiabb -_Qpa_b -_Qpaab -_Qpabb -aQia_b -aQiaab -aQiabb -aQpa_b -aQpaab -aQpabb -bQia_b -bQiaab -bQiabb -bQpa_b -bQpaab -bQpabb
+-_Qiaa_ -_Qiaa_ -_Qiaaa -_Qiaab -_Qpaa_ -_Qpaaa -_Qpaab -aQiaa_ -aQiaaa -aQiaab -aQpaa_ -aQpaaa -aQpaab -bQiaa_ -bQiaaa -bQiaab -bQpaa_ -bQpaaa -bQpaab
+-_Qiaaa -_Qiaaa -_Qpaaa -aQiaaa -aQpaaa -bQiaaa -bQpaaa
+-_Qiaab -_Qiaab -_Qpaab -aQiaab -aQpaab -bQiaab -bQpaab
+-_Qiab_ -_Qiab_ -_Qiaba -_Qiabb -_Qpab_ -_Qpaba -_Qpabb -aQiab_ -aQiaba -aQiabb -aQpab_ -aQpaba -aQpabb -bQiab_ -bQiaba -bQiabb -bQpab_ -bQpaba -bQpabb
+-_Qiaba -_Qiaba -_Qpaba -aQiaba -aQpaba -bQiaba -bQpaba
+-_Qiabb -_Qiabb -_Qpabb -aQiabb -aQpabb -bQiabb -bQpabb
+-_Qib__ -_Qib__ -_Qib_a -_Qib_b -_Qiba_ -_Qibaa -_Qibab -_Qibb_ -_Qibba -_Qibbb -_Qpb__ -_Qpb_a -_Qpb_b -_Qpba_ -_Qpbaa -_Qpbab -_Qpbb_ -_Qpbba -_Qpbbb -aQib__ -aQib_a -aQib_b -aQiba_ -aQibaa -aQibab -aQibb_ -aQibba -aQibbb -aQpb__ -aQpb_a -aQpb_b -aQpba_ -aQpbaa -aQpbab -aQpbb_ -aQpbba -aQpbbb -bQib__ -bQib_a -bQib_b -bQiba_ -bQibaa -bQibab -bQibb_ -bQibba -bQibbb -bQpb__ -bQpb_a -bQpb_b -bQpba_ -bQpbaa -bQpbab -bQpbb_ -bQpbba -bQpbbb
+-_Qib_a -_Qib_a -_Qibaa -_Qibba -_Qpb_a -_Qpbaa -_Qpbba -aQib_a -aQibaa -aQibba -aQpb_a -aQpbaa -aQpbba -bQib_a -bQibaa -bQibba -bQpb_a -bQpbaa -bQpbba
+-_Qib_b -_Qib_b -_Qibab -_Qibbb -_Qpb_b -_Qpbab -_Qpbbb -aQib_b -aQibab -aQibbb -aQpb_b -aQpbab -aQpbbb -bQib_b -bQibab -bQibbb -bQpb_b -bQpbab -bQpbbb
+-_Qiba_ -_Qiba_ -_Qibaa -_Qibab -_Qpba_ -_Qpbaa -_Qpbab -aQiba_ -aQibaa -aQibab -aQpba_ -aQpbaa -aQpbab -bQiba_ -bQibaa -bQibab -bQpba_ -bQpbaa -bQpbab
+-_Qibaa -_Qibaa -_Qpbaa -aQibaa -aQpbaa -bQibaa -bQpbaa
+-_Qibab -_Qibab -_Qpbab -aQibab -aQpbab -bQibab -bQpbab
+-_Qibb_ -_Qibb_ -_Qibba -_Qibbb -_Qpbb_ -_Qpbba -_Qpbbb -aQibb_ -aQibba -aQibbb -aQpbb_ -aQpbba -aQpbbb -bQibb_ -bQibba -bQibbb -bQpbb_ -bQpbba -bQpbbb
+-_Qibba -_Qibba -_Qpbba -aQibba -aQpbba -bQibba -bQpbba
+-_Qibbb -_Qibbb -_Qpbbb -aQibbb -aQpbbb -bQibbb -bQpbbb
+-_Qp___ -_Qp___ -_Qp__a -_Qp__b -_Qp_a_ -_Qp_aa -_Qp_ab -_Qp_b_ -_Qp_ba -_Qp_bb -_Qpa__ -_Qpa_a -_Qpa_b -_Qpaa_ -_Qpaaa -_Qpaab -_Qpab_ -_Qpaba -_Qpabb -_Qpb__ -_Qpb_a -_Qpb_b -_Qpba_ -_Qpbaa -_Qpbab -_Qpbb_ -_Qpbba -_Qpbbb -aQp___ -aQp__a -aQp__b -aQp_a_ -aQp_aa -aQp_ab -aQp_b_ -aQp_ba -aQp_bb -aQpa__ -aQpa_a -aQpa_b -aQpaa_ -aQpaaa -aQpaab -aQpab_ -aQpaba -aQpabb -aQpb__ -aQpb_a -aQpb_b -aQpba_ -aQpbaa -aQpbab -aQpbb_ -aQpbba -aQpbbb -bQp___ -bQp__a -bQp__b -bQp_a_ -bQp_aa -bQp_ab -bQp_b_ -bQp_ba -bQp_bb -bQpa__ -bQpa_a -bQpa_b -bQpaa_ -bQpaaa -bQpaab -bQpab_ -bQpaba -bQpabb -bQpb__ -bQpb_a -bQpb_b -bQpba_ -bQpbaa -bQpbab -bQpbb_ -bQpbba -bQpbbb
+-_Qp__a -_Qp__a -_Qp_aa -_Qp_ba -_Qpa_a -_Qpaaa -_Qpaba -_Qpb_a -_Qpbaa -_Qpbba -aQp__a -aQp_aa -aQp_ba -aQpa_a -aQpaaa -aQpaba -aQpb_a -aQpbaa -aQpbba -bQp__a -bQp_aa -bQp_ba -bQpa_a -bQpaaa -bQpaba -bQpb_a -bQpbaa -bQpbba
+-_Qp__b -_Qp__b -_Qp_ab -_Qp_bb -_Qpa_b -_Qpaab -_Qpabb -_Qpb_b -_Qpbab -_Qpbbb -aQp__b -aQp_ab -aQp_bb -aQpa_b -aQpaab -aQpabb -aQpb_b -aQpbab -aQpbbb -bQp__b -bQp_ab -bQp_bb -bQpa_b -bQpaab -bQpabb -bQpb_b -bQpbab -bQpbbb
+-_Qp_a_ -_Qp_a_ -_Qp_aa -_Qp_ab -_Qpaa_ -_Qpaaa -_Qpaab -_Qpba_ -_Qpbaa -_Qpbab -aQp_a_ -aQp_aa -aQp_ab -aQpaa_ -aQpaaa -aQpaab -aQpba_ -aQpbaa -aQpbab -bQp_a_ -bQp_aa -bQp_ab -bQpaa_ -bQpaaa -bQpaab -bQpba_ -bQpbaa -bQpbab
+-_Qp_aa -_Qp_aa -_Qpaaa -_Qpbaa -aQp_aa -aQpaaa -aQpbaa -bQp_aa -bQpaaa -bQpbaa
+-_Qp_ab -_Qp_ab -_Qpaab -_Qpbab -aQp_ab -aQpaab -aQpbab -bQp_ab -bQpaab -bQpbab
+-_Qp_b_ -_Qp_b_ -_Qp_ba -_Qp_bb -_Qpab_ -_Qpaba -_Qpabb -_Qpbb_ -_Qpbba -_Qpbbb -aQp_b_ -aQp_ba -aQp_bb -aQpab_ -aQpaba -aQpabb -aQpbb_ -aQpbba -aQpbbb -bQp_b_ -bQp_ba -bQp_bb -bQpab_ -bQpaba -bQpabb -bQpbb_ -bQpbba -bQpbbb
+-_Qp_ba -_Qp_ba -_Qpaba -_Qpbba -aQp_ba -aQpaba -aQpbba -bQp_ba -bQpaba -bQpbba
+-_Qp_bb -_Qp_bb -_Qpabb -_Qpbbb -aQp_bb -aQpabb -aQpbbb -bQp_bb -bQpabb -bQpbbb
+-_Qpa__ -_Qpa__ -_Qpa_a -_Qpa_b -_Qpaa_ -_Qpaaa -_Qpaab -_Qpab_ -_Qpaba -_Qpabb -aQpa__ -aQpa_a -aQpa_b -aQpaa_ -aQpaaa -aQpaab -aQpab_ -aQpaba -aQpabb -bQpa__ -bQpa_a -bQpa_b -bQpaa_ -bQpaaa -bQpaab -bQpab_ -bQpaba -bQpabb
+-_Qpa_a -_Qpa_a -_Qpaaa -_Qpaba -aQpa_a -aQpaaa -aQpaba -bQpa_a -bQpaaa -bQpaba
+-_Qpa_b -_Qpa_b -_Qpaab -_Qpabb -aQpa_b -aQpaab -aQpabb -bQpa_b -bQpaab -bQpabb
+-_Qpaa_ -_Qpaa_ -_Qpaaa -_Qpaab -aQpaa_ -aQpaaa -aQpaab -bQpaa_ -bQpaaa -bQpaab
+-_Qpaaa -_Qpaaa -aQpaaa -bQpaaa
+-_Qpaab -_Qpaab -aQpaab -bQpaab
+-_Qpab_ -_Qpab_ -_Qpaba -_Qpabb -aQpab_ -aQpaba -aQpabb -bQpab_ -bQpaba -bQpabb
+-_Qpaba -_Qpaba -aQpaba -bQpaba
+-_Qpabb -_Qpabb -aQpabb -bQpabb
+-_Qpb__ -_Qpb__ -_Qpb_a -_Qpb_b -_Qpba_ -_Qpbaa -_Qpbab -_Qpbb_ -_Qpbba -_Qpbbb -aQpb__ -aQpb_a -aQpb_b -aQpba_ -aQpbaa -aQpbab -aQpbb_ -aQpbba -aQpbbb -bQpb__ -bQpb_a -bQpb_b -bQpba_ -bQpbaa -bQpbab -bQpbb_ -bQpbba -bQpbbb
+-_Qpb_a -_Qpb_a -_Qpbaa -_Qpbba -aQpb_a -aQpbaa -aQpbba -bQpb_a -bQpbaa -bQpbba
+-_Qpb_b -_Qpb_b -_Qpbab -_Qpbbb -aQpb_b -aQpbab -aQpbbb -bQpb_b -bQpbab -bQpbbb
+-_Qpba_ -_Qpba_ -_Qpbaa -_Qpbab -aQpba_ -aQpbaa -aQpbab -bQpba_ -bQpbaa -bQpbab
+-_Qpbaa -_Qpbaa -aQpbaa -bQpbaa
+-_Qpbab -_Qpbab -aQpbab -bQpbab
+-_Qpbb_ -_Qpbb_ -_Qpbba -_Qpbbb -aQpbb_ -aQpbba -aQpbbb -bQpbb_ -bQpbba -bQpbbb
+-_Qpbba -_Qpbba -aQpbba -bQpbba
+-_Qpbbb -_Qpbbb -aQpbbb -bQpbbb
+-aPi___ -aPi___ -aPi__a -aPi__b -aPi_a_ -aPi_aa -aPi_ab -aPi_b_ -aPi_ba -aPi_bb -aPia__ -aPia_a -aPia_b -aPiaa_ -aPiaaa -aPiaab -aPiab_ -aPiaba -aPiabb -aPib__ -aPib_a -aPib_b -aPiba_ -aPibaa -aPibab -aPibb_ -aPibba -aPibbb -aPp___ -aPp__a -aPp__b -aPp_a_ -aPp_aa -aPp_ab -aPp_b_ -aPp_ba -aPp_bb -aPpa__ -aPpa_a -aPpa_b -aPpaa_ -aPpaaa -aPpaab -aPpab_ -aPpaba -aPpabb -aPpb__ -aPpb_a -aPpb_b -aPpba_ -aPpbaa -aPpbab -aPpbb_ -aPpbba -aPpbbb
+-aPi__a -aPi__a -aPi_aa -aPi_ba -aPia_a -aPiaaa -aPiaba -aPib_a -aPibaa -aPibba -aPp__a -aPp_aa -aPp_ba -aPpa_a -aPpaaa -aPpaba -aPpb_a -aPpbaa -aPpbba
+-aPi__b -aPi__b -aPi_ab -aPi_bb -aPia_b -aPiaab -aPiabb -aPib_b -aPibab -aPibbb -aPp__b -aPp_ab -aPp_bb -aPpa_b -aPpaab -aPpabb -aPpb_b -aPpbab -aPpbbb
+-aPi_a_ -aPi_a_ -aPi_aa -aPi_ab -aPiaa_ -aPiaaa -aPiaab -aPiba_ -aPibaa -aPibab -aPp_a_ -aPp_aa -aPp_ab -aPpaa_ -aPpaaa -aPpaab -aPpba_ -aPpbaa -aPpbab
+-aPi_aa -aPi_aa -aPiaaa -aPibaa -aPp_aa -aPpaaa -aPpbaa
+-aPi_ab -aPi_ab -aPiaab -aPibab -aPp_ab -aPpaab -aPpbab
+-aPi_b_ -aPi_b_ -aPi_ba -aPi_bb -aPiab_ -aPiaba -aPiabb -aPibb_ -aPibba -aPibbb -aPp_b_ -aPp_ba -aPp_bb -aPpab_ -aPpaba -aPpabb -aPpbb_ -aPpbba -aPpbbb
+-aPi_ba -aPi_ba -aPiaba -aPibba -aPp_ba -aPpaba -aPpbba
+-aPi_bb -aPi_bb -aPiabb -aPibbb -aPp_bb -aPpabb -aPpbbb
+-aPia__ -aPia__ -aPia_a -aPia_b -aPiaa_ -aPiaaa -aPiaab -aPiab_ -aPiaba -aPiabb -aPpa__ -aPpa_a -aPpa_b -aPpaa_ -aPpaaa -aPpaab -aPpab_ -aPpaba -aPpabb
+-aPia_a -aPia_a -aPiaaa -aPiaba -aPpa_a -aPpaaa -aPpaba
+-aPia_b -aPia_b -aPiaab -aPiabb -aPpa_b -aPpaab -aPpabb
+-aPiaa_ -aPiaa_ -aPiaaa -aPiaab -aPpaa_ -aPpaaa -aPpaab
+-aPiaaa -aPiaaa -aPpaaa
+-aPiaab -aPiaab -aPpaab
+-aPiab_ -aPiab_ -aPiaba -aPiabb -aPpab_ -aPpaba -aPpabb
+-aPiaba -aPiaba -aPpaba
+-aPiabb -aPiabb -aPpabb
+-aPib__ -aPib__ -aPib_a -aPib_b -aPiba_ -aPibaa -aPibab -aPibb_ -aPibba -aPibbb -aPpb__ -aPpb_a -aPpb_b -aPpba_ -aPpbaa -aPpbab -aPpbb_ -aPpbba -aPpbbb
+-aPib_a -aPib_a -aPibaa -aPibba -aPpb_a -aPpbaa -aPpbba
+-aPib_b -aPib_b -aPibab -aPibbb -aPpb_b -aPpbab -aPpbbb
+-aPiba_ -aPiba_ -aPibaa -aPibab -aPpba_ -aPpbaa -aPpbab
+-aPibaa -aPibaa -aPpbaa
+-aPibab -aPibab -aPpbab
+-aPibb_ -aPibb_ -aPibba -aPibbb -aPpbb_ -aPpbba -aPpbbb
+-aPibba -aPibba -aPpbba
+-aPibbb -aPibbb -aPpbbb
+-aPp___ -aPp___ -aPp__a -aPp__b -aPp_a_ -aPp_aa -aPp_ab -aPp_b_ -aPp_ba -aPp_bb -aPpa__ -aPpa_a -aPpa_b -aPpaa_ -aPpaaa -aPpaab -aPpab_ -aPpaba -aPpabb -aPpb__ -aPpb_a -aPpb_b -aPpba_ -aPpbaa -aPpbab -aPpbb_ -aPpbba -aPpbbb
+-aPp__a -aPp__a -aPp_aa -aPp_ba -aPpa_a -aPpaaa -aPpaba -aPpb_a -aPpbaa -aPpbba
+-aPp__b -aPp__b -aPp_ab -aPp_bb -aPpa_b -aPpaab -aPpabb -aPpb_b -aPpbab -aPpbbb
+-aPp_a_ -aPp_a_ -aPp_aa -aPp_ab -aPpaa_ -aPpaaa -aPpaab -aPpba_ -aPpbaa -aPpbab
+-aPp_aa -aPp_aa -aPpaaa -aPpbaa
+-aPp_ab -aPp_ab -aPpaab -aPpbab
+-aPp_b_ -aPp_b_ -aPp_ba -aPp_bb -aPpab_ -aPpaba -aPpabb -aPpbb_ -aPpbba -aPpbbb
+-aPp_ba -aPp_ba -aPpaba -aPpbba
+-aPp_bb -aPp_bb -aPpabb -aPpbbb
+-aPpa__ -aPpa__ -aPpa_a -aPpa_b -aPpaa_ -aPpaaa -aPpaab -aPpab_ -aPpaba -aPpabb
+-aPpa_a -aPpa_a -aPpaaa -aPpaba
+-aPpa_b -aPpa_b -aPpaab -aPpabb
+-aPpaa_ -aPpaa_ -aPpaaa -aPpaab
+-aPpaaa -aPpaaa
+-aPpaab -aPpaab
+-aPpab_ -aPpab_ -aPpaba -aPpabb
+-aPpaba -aPpaba
+-aPpabb -aPpabb
+-aPpb__ -aPpb__ -aPpb_a -aPpb_b -aPpba_ -aPpbaa -aPpbab -aPpbb_ -aPpbba -aPpbbb
+-aPpb_a -aPpb_a -aPpbaa -aPpbba
+-aPpb_b -aPpb_b -aPpbab -aPpbbb
+-aPpba_ -aPpba_ -aPpbaa -aPpbab
+-aPpbaa -aPpbaa
+-aPpbab -aPpbab
+-aPpbb_ -aPpbb_ -aPpbba -aPpbbb
+-aPpbba -aPpbba
+-aPpbbb -aPpbbb
+-aQi___ -aQi___ -aQi__a -aQi__b -aQi_a_ -aQi_aa -aQi_ab -aQi_b_ -aQi_ba -aQi_bb -aQia__ -aQia_a -aQia_b -aQiaa_ -aQiaaa -aQiaab -aQiab_ -aQiaba -aQiabb -aQib__ -aQib_a -aQib_b -aQiba_ -aQibaa -aQibab -aQibb_ -aQibba -aQibbb -aQp___ -aQp__a -aQp__b -aQp_a_ -aQp_aa -aQp_ab -aQp_b_ -aQp_ba -aQp_bb -aQpa__ -aQpa_a -aQpa_b -aQpaa_ -aQpaaa -aQpaab -aQpab_ -aQpaba -aQpabb -aQpb__ -aQpb_a -aQpb_b -aQpba_ -aQpbaa -aQpbab -aQpbb_ -aQpbba -aQpbbb
+-aQi__a -aQi__a -aQi_aa -aQi_ba -aQia_a -aQiaaa -aQiaba -aQib_a -aQibaa -aQibba -aQp__a -aQp_aa -aQp_ba -aQpa_a -aQpaaa -aQpaba -aQpb_a -aQpbaa -aQpbba
+-aQi__b -aQi__b -aQi_ab -aQi_bb -aQia_b -aQiaab -aQiabb -aQib_b -aQibab -aQibbb -aQp__b -aQp_ab -aQp_bb -aQpa_b -aQpaab -aQpabb -aQpb_b -aQpbab -aQpbbb
+-aQi_a_ -aQi_a_ -aQi_aa -aQi_ab -aQiaa_ -aQiaaa -aQiaab -aQiba_ -aQibaa -aQibab -aQp_a_ -aQp_aa -aQp_ab -aQpaa_ -aQpaaa -aQpaab -aQpba_ -aQpbaa -aQpbab
+-aQi_aa -aQi_aa -aQiaaa -aQibaa -aQp_aa -aQpaaa -aQpbaa
+-aQi_ab -aQi_ab -aQiaab -aQibab -aQp_ab -aQpaab -aQpbab
+-aQi_b_ -aQi_b_ -aQi_ba -aQi_bb -aQiab_ -aQiaba -aQiabb -aQibb_ -aQibba -aQibbb -aQp_b_ -aQp_ba -aQp_bb -aQpab_ -aQpaba -aQpabb -aQpbb_ -aQpbba -aQpbbb
+-aQi_ba -aQi_ba -aQiaba -aQibba -aQp_ba -aQpaba -aQpbba
+-aQi_bb -aQi_bb -aQiabb -aQibbb -aQp_bb -aQpabb -aQpbbb
+-aQia__ -aQia__ -aQia_a -aQia_b -aQiaa_ -aQiaaa -aQiaab -aQiab_ -aQiaba -aQiabb -aQpa__ -aQpa_a -aQpa_b -aQpaa_ -aQpaaa -aQpaab -aQpab_ -aQpaba -aQpabb
+-aQia_a -aQia_a -aQiaaa -aQiaba -aQpa_a -aQpaaa -aQpaba
+-aQia_b -aQia_b -aQiaab -aQiabb -aQpa_b -aQpaab -aQpabb
+-aQiaa_ -aQiaa_ -aQiaaa -aQiaab -aQpaa_ -aQpaaa -aQpaab
+-aQiaaa -aQiaaa -aQpaaa
+-aQiaab -aQiaab -aQpaab
+-aQiab_ -aQiab_ -aQiaba -aQiabb -aQpab_ -aQpaba -aQpabb
+-aQiaba -aQiaba -aQpaba
+-aQiabb -aQiabb -aQpabb
+-aQib__ -aQib__ -aQib_a -aQib_b -aQiba_ -aQibaa -aQibab -aQibb_ -aQibba -aQibbb -aQpb__ -aQpb_a -aQpb_b -aQpba_ -aQpbaa -aQpbab -aQpbb_ -aQpbba -aQpbbb
+-aQib_a -aQib_a -aQibaa -aQibba -aQpb_a -aQpbaa -aQpbba
+-aQib_b -aQib_b -aQibab -aQibbb -aQpb_b -aQpbab -aQpbbb
+-aQiba_ -aQiba_ -aQibaa -aQibab -aQpba_ -aQpbaa -aQpbab
+-aQibaa -aQibaa -aQpbaa
+-aQibab -aQibab -aQpbab
+-aQibb_ -aQibb_ -aQibba -aQibbb -aQpbb_ -aQpbba -aQpbbb
+-aQibba -aQibba -aQpbba
+-aQibbb -aQibbb -aQpbbb
+-aQp___ -aQp___ -aQp__a -aQp__b -aQp_a_ -aQp_aa -aQp_ab -aQp_b_ -aQp_ba -aQp_bb -aQpa__ -aQpa_a -aQpa_b -aQpaa_ -aQpaaa -aQpaab -aQpab_ -aQpaba -aQpabb -aQpb__ -aQpb_a -aQpb_b -aQpba_ -aQpbaa -aQpbab -aQpbb_ -aQpbba -aQpbbb
+-aQp__a -aQp__a -aQp_aa -aQp_ba -aQpa_a -aQpaaa -aQpaba -aQpb_a -aQpbaa -aQpbba
+-aQp__b -aQp__b -aQp_ab -aQp_bb -aQpa_b -aQpaab -aQpabb -aQpb_b -aQpbab -aQpbbb
+-aQp_a_ -aQp_a_ -aQp_aa -aQp_ab -aQpaa_ -aQpaaa -aQpaab -aQpba_ -aQpbaa -aQpbab
+-aQp_aa -aQp_aa -aQpaaa -aQpbaa
+-aQp_ab -aQp_ab -aQpaab -aQpbab
+-aQp_b_ -aQp_b_ -aQp_ba -aQp_bb -aQpab_ -aQpaba -aQpabb -aQpbb_ -aQpbba -aQpbbb
+-aQp_ba -aQp_ba -aQpaba -aQpbba
+-aQp_bb -aQp_bb -aQpabb -aQpbbb
+-aQpa__ -aQpa__ -aQpa_a -aQpa_b -aQpaa_ -aQpaaa -aQpaab -aQpab_ -aQpaba -aQpabb
+-aQpa_a -aQpa_a -aQpaaa -aQpaba
+-aQpa_b -aQpa_b -aQpaab -aQpabb
+-aQpaa_ -aQpaa_ -aQpaaa -aQpaab
+-aQpaaa -aQpaaa
+-aQpaab -aQpaab
+-aQpab_ -aQpab_ -aQpaba -aQpabb
+-aQpaba -aQpaba
+-aQpabb -aQpabb
+-aQpb__ -aQpb__ -aQpb_a -aQpb_b -aQpba_ -aQpbaa -aQpbab -aQpbb_ -aQpbba -aQpbbb
+-aQpb_a -aQpb_a -aQpbaa -aQpbba
+-aQpb_b -aQpb_b -aQpbab -aQpbbb
+-aQpba_ -aQpba_ -aQpbaa -aQpbab
+-aQpbaa -aQpbaa
+-aQpbab -aQpbab
+-aQpbb_ -aQpbb_ -aQpbba -aQpbbb
+-aQpbba -aQpbba
+-aQpbbb -aQpbbb
+-bPi___ -bPi___ -bPi__a -bPi__b -bPi_a_ -bPi_aa -bPi_ab -bPi_b_ -bPi_ba -bPi_bb -bPia__ -bPia_a -bPia_b -bPiaa_ -bPiaaa -bPiaab -bPiab_ -bPiaba -bPiabb -bPib__ -bPib_a -bPib_b -bPiba_ -bPibaa -bPibab -bPibb_ -bPibba -bPibbb -bPp___ -bPp__a -bPp__b -bPp_a_ -bPp_aa -bPp_ab -bPp_b_ -bPp_ba -bPp_bb -bPpa__ -bPpa_a -bPpa_b -bPpaa_ -bPpaaa -bPpaab -bPpab_ -bPpaba -bPpabb -bPpb__ -bPpb_a -bPpb_b -bPpba_ -bPpbaa -bPpbab -bPpbb_ -bPpbba -bPpbbb
+-bPi__a -bPi__a -bPi_aa -bPi_ba -bPia_a -bPiaaa -bPiaba -bPib_a -bPibaa -bPibba -bPp__a -bPp_aa -bPp_ba -bPpa_a -bPpaaa -bPpaba -bPpb_a -bPpbaa -bPpbba
+-bPi__b -bPi__b -bPi_ab -bPi_bb -bPia_b -bPiaab -bPiabb -bPib_b -bPibab -bPibbb -bPp__b -bPp_ab -bPp_bb -bPpa_b -bPpaab -bPpabb -bPpb_b -bPpbab -bPpbbb
+-bPi_a_ -bPi_a_ -bPi_aa -bPi_ab -bPiaa_ -bPiaaa -bPiaab -bPiba_ -bPibaa -bPibab -bPp_a_ -bPp_aa -bPp_ab -bPpaa_ -bPpaaa -bPpaab -bPpba_ -bPpbaa -bPpbab
+-bPi_aa -bPi_aa -bPiaaa -bPibaa -bPp_aa -bPpaaa -bPpbaa
+-bPi_ab -bPi_ab -bPiaab -bPibab -bPp_ab -bPpaab -bPpbab
+-bPi_b_ -bPi_b_ -bPi_ba -bPi_bb -bPiab_ -bPiaba -bPiabb -bPibb_ -bPibba -bPibbb -bPp_b_ -bPp_ba -bPp_bb -bPpab_ -bPpaba -bPpabb -bPpbb_ -bPpbba -bPpbbb
+-bPi_ba -bPi_ba -bPiaba -bPibba -bPp_ba -bPpaba -bPpbba
+-bPi_bb -bPi_bb -bPiabb -bPibbb -bPp_bb -bPpabb -bPpbbb
+-bPia__ -bPia__ -bPia_a -bPia_b -bPiaa_ -bPiaaa -bPiaab -bPiab_ -bPiaba -bPiabb -bPpa__ -bPpa_a -bPpa_b -bPpaa_ -bPpaaa -bPpaab -bPpab_ -bPpaba -bPpabb
+-bPia_a -bPia_a -bPiaaa -bPiaba -bPpa_a -bPpaaa -bPpaba
+-bPia_b -bPia_b -bPiaab -bPiabb -bPpa_b -bPpaab -bPpabb
+-bPiaa_ -bPiaa_ -bPiaaa -bPiaab -bPpaa_ -bPpaaa -bPpaab
+-bPiaaa -bPiaaa -bPpaaa
+-bPiaab -bPiaab -bPpaab
+-bPiab_ -bPiab_ -bPiaba -bPiabb -bPpab_ -bPpaba -bPpabb
+-bPiaba -bPiaba -bPpaba
+-bPiabb -bPiabb -bPpabb
+-bPib__ -bPib__ -bPib_a -bPib_b -bPiba_ -bPibaa -bPibab -bPibb_ -bPibba -bPibbb -bPpb__ -bPpb_a -bPpb_b -bPpba_ -bPpbaa -bPpbab -bPpbb_ -bPpbba -bPpbbb
+-bPib_a -bPib_a -bPibaa -bPibba -bPpb_a -bPpbaa -bPpbba
+-bPib_b -bPib_b -bPibab -bPibbb -bPpb_b -bPpbab -bPpbbb
+-bPiba_ -bPiba_ -bPibaa -bPibab -bPpba_ -bPpbaa -bPpbab
+-bPibaa -bPibaa -bPpbaa
+-bPibab -bPibab -bPpbab
+-bPibb_ -bPibb_ -bPibba -bPibbb -bPpbb_ -bPpbba -bPpbbb
+-bPibba -bPibba -bPpbba
+-bPibbb -bPibbb -bPpbbb
+-bPp___ -bPp___ -bPp__a -bPp__b -bPp_a_ -bPp_aa -bPp_ab -bPp_b_ -bPp_ba -bPp_bb -bPpa__ -bPpa_a -bPpa_b -bPpaa_ -bPpaaa -bPpaab -bPpab_ -bPpaba -bPpabb -bPpb__ -bPpb_a -bPpb_b -bPpba_ -bPpbaa -bPpbab -bPpbb_ -bPpbba -bPpbbb
+-bPp__a -bPp__a -bPp_aa -bPp_ba -bPpa_a -bPpaaa -bPpaba -bPpb_a -bPpbaa -bPpbba
+-bPp__b -bPp__b -bPp_ab -bPp_bb -bPpa_b -bPpaab -bPpabb -bPpb_b -bPpbab -bPpbbb
+-bPp_a_ -bPp_a_ -bPp_aa -bPp_ab -bPpaa_ -bPpaaa -bPpaab -bPpba_ -bPpbaa -bPpbab
+-bPp_aa -bPp_aa -bPpaaa -bPpbaa
+-bPp_ab -bPp_ab -bPpaab -bPpbab
+-bPp_b_ -bPp_b_ -bPp_ba -bPp_bb -bPpab_ -bPpaba -bPpabb -bPpbb_ -bPpbba -bPpbbb
+-bPp_ba -bPp_ba -bPpaba -bPpbba
+-bPp_bb -bPp_bb -bPpabb -bPpbbb
+-bPpa__ -bPpa__ -bPpa_a -bPpa_b -bPpaa_ -bPpaaa -bPpaab -bPpab_ -bPpaba -bPpabb
+-bPpa_a -bPpa_a -bPpaaa -bPpaba
+-bPpa_b -bPpa_b -bPpaab -bPpabb
+-bPpaa_ -bPpaa_ -bPpaaa -bPpaab
+-bPpaaa -bPpaaa
+-bPpaab -bPpaab
+-bPpab_ -bPpab_ -bPpaba -bPpabb
+-bPpaba -bPpaba
+-bPpabb -bPpabb
+-bPpb__ -bPpb__ -bPpb_a -bPpb_b -bPpba_ -bPpbaa -bPpbab -bPpbb_ -bPpbba -bPpbbb
+-bPpb_a -bPpb_a -bPpbaa -bPpbba
+-bPpb_b -bPpb_b -bPpbab -bPpbbb
+-bPpba_ -bPpba_ -bPpbaa -bPpbab
+-bPpbaa -bPpbaa
+-bPpbab -bPpbab
+-bPpbb_ -bPpbb_ -bPpbba -bPpbbb
+-bPpbba -bPpbba
+-bPpbbb -bPpbbb
+-bQi___ -bQi___ -bQi__a -bQi__b -bQi_a_ -bQi_aa -bQi_ab -bQi_b_ -bQi_ba -bQi_bb -bQia__ -bQia_a -bQia_b -bQiaa_ -bQiaaa -bQiaab -bQiab_ -bQiaba -bQiabb -bQib__ -bQib_a -bQib_b -bQiba_ -bQibaa -bQibab -bQibb_ -bQibba -bQibbb -bQp___ -bQp__a -bQp__b -bQp_a_ -bQp_aa -bQp_ab -bQp_b_ -bQp_ba -bQp_bb -bQpa__ -bQpa_a -bQpa_b -bQpaa_ -bQpaaa -bQpaab -bQpab_ -bQpaba -bQpabb -bQpb__ -bQpb_a -bQpb_b -bQpba_ -bQpbaa -bQpbab -bQpbb_ -bQpbba -bQpbbb
+-bQi__a -bQi__a -bQi_aa -bQi_ba -bQia_a -bQiaaa -bQiaba -bQib_a -bQibaa -bQibba -bQp__a -bQp_aa -bQp_ba -bQpa_a -bQpaaa -bQpaba -bQpb_a -bQpbaa -bQpbba
+-bQi__b -bQi__b -bQi_ab -bQi_bb -bQia_b -bQiaab -bQiabb -bQib_b -bQibab -bQibbb -bQp__b -bQp_ab -bQp_bb -bQpa_b -bQpaab -bQpabb -bQpb_b -bQpbab -bQpbbb
+-bQi_a_ -bQi_a_ -bQi_aa -bQi_ab -bQiaa_ -bQiaaa -bQiaab -bQiba_ -bQibaa -bQibab -bQp_a_ -bQp_aa -bQp_ab -bQpaa_ -bQpaaa -bQpaab -bQpba_ -bQpbaa -bQpbab
+-bQi_aa -bQi_aa -bQiaaa -bQibaa -bQp_aa -bQpaaa -bQpbaa
+-bQi_ab -bQi_ab -bQiaab -bQibab -bQp_ab -bQpaab -bQpbab
+-bQi_b_ -bQi_b_ -bQi_ba -bQi_bb -bQiab_ -bQiaba -bQiabb -bQibb_ -bQibba -bQibbb -bQp_b_ -bQp_ba -bQp_bb -bQpab_ -bQpaba -bQpabb -bQpbb_ -bQpbba -bQpbbb
+-bQi_ba -bQi_ba -bQiaba -bQibba -bQp_ba -bQpaba -bQpbba
+-bQi_bb -bQi_bb -bQiabb -bQibbb -bQp_bb -bQpabb -bQpbbb
+-bQia__ -bQia__ -bQia_a -bQia_b -bQiaa_ -bQiaaa -bQiaab -bQiab_ -bQiaba -bQiabb -bQpa__ -bQpa_a -bQpa_b -bQpaa_ -bQpaaa -bQpaab -bQpab_ -bQpaba -bQpabb
+-bQia_a -bQia_a -bQiaaa -bQiaba -bQpa_a -bQpaaa -bQpaba
+-bQia_b -bQia_b -bQiaab -bQiabb -bQpa_b -bQpaab -bQpabb
+-bQiaa_ -bQiaa_ -bQiaaa -bQiaab -bQpaa_ -bQpaaa -bQpaab
+-bQiaaa -bQiaaa -bQpaaa
+-bQiaab -bQiaab -bQpaab
+-bQiab_ -bQiab_ -bQiaba -bQiabb -bQpab_ -bQpaba -bQpabb
+-bQiaba -bQiaba -bQpaba
+-bQiabb -bQiabb -bQpabb
+-bQib__ -bQib__ -bQib_a -bQib_b -bQiba_ -bQibaa -bQibab -bQibb_ -bQibba -bQibbb -bQpb__ -bQpb_a -bQpb_b -bQpba_ -bQpbaa -bQpbab -bQpbb_ -bQpbba -bQpbbb
+-bQib_a -bQib_a -bQibaa -bQibba -bQpb_a -bQpbaa -bQpbba
+-bQib_b -bQib_b -bQibab -bQibbb -bQpb_b -bQpbab -bQpbbb
+-bQiba_ -bQiba_ -bQibaa -bQibab -bQpba_ -bQpbaa -bQpbab
+-bQibaa -bQibaa -bQpbaa
+-bQibab -bQibab -bQpbab
+-bQibb_ -bQibb_ -bQibba -bQibbb -bQpbb_ -bQpbba -bQpbbb
+-bQibba -bQibba -bQpbba
+-bQibbb -bQibbb -bQpbbb
+-bQp___ -bQp___ -bQp__a -bQp__b -bQp_a_ -bQp_aa -bQp_ab -bQp_b_ -bQp_ba -bQp_bb -bQpa__ -bQpa_a -bQpa_b -bQpaa_ -bQpaaa -bQpaab -bQpab_ -bQpaba -bQpabb -bQpb__ -bQpb_a -bQpb_b -bQpba_ -bQpbaa -bQpbab -bQpbb_ -bQpbba -bQpbbb
+-bQp__a -bQp__a -bQp_aa -bQp_ba -bQpa_a -bQpaaa -bQpaba -bQpb_a -bQpbaa -bQpbba
+-bQp__b -bQp__b -bQp_ab -bQp_bb -bQpa_b -bQpaab -bQpabb -bQpb_b -bQpbab -bQpbbb
+-bQp_a_ -bQp_a_ -bQp_aa -bQp_ab -bQpaa_ -bQpaaa -bQpaab -bQpba_ -bQpbaa -bQpbab
+-bQp_aa -bQp_aa -bQpaaa -bQpbaa
+-bQp_ab -bQp_ab -bQpaab -bQpbab
+-bQp_b_ -bQp_b_ -bQp_ba -bQp_bb -bQpab_ -bQpaba -bQpabb -bQpbb_ -bQpbba -bQpbbb
+-bQp_ba -bQp_ba -bQpaba -bQpbba
+-bQp_bb -bQp_bb -bQpabb -bQpbbb
+-bQpa__ -bQpa__ -bQpa_a -bQpa_b -bQpaa_ -bQpaaa -bQpaab -bQpab_ -bQpaba -bQpabb
+-bQpa_a -bQpa_a -bQpaaa -bQpaba
+-bQpa_b -bQpa_b -bQpaab -bQpabb
+-bQpaa_ -bQpaa_ -bQpaaa -bQpaab
+-bQpaaa -bQpaaa
+-bQpaab -bQpaab
+-bQpab_ -bQpab_ -bQpaba -bQpabb
+-bQpaba -bQpaba
+-bQpabb -bQpabb
+-bQpb__ -bQpb__ -bQpb_a -bQpb_b -bQpba_ -bQpbaa -bQpbab -bQpbb_ -bQpbba -bQpbbb
+-bQpb_a -bQpb_a -bQpbaa -bQpbba
+-bQpb_b -bQpb_b -bQpbab -bQpbbb
+-bQpba_ -bQpba_ -bQpbaa -bQpbab
+-bQpbaa -bQpbaa
+-bQpbab -bQpbab
+-bQpbb_ -bQpbb_ -bQpbba -bQpbbb
+-bQpbba -bQpbba
+-bQpbbb -bQpbbb
