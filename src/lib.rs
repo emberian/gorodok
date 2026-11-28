@@ -1,8 +1,10 @@
 //! `gorodok`: Per-resident percept logs, 50 Hz IPA phoneme lattices, and Russian
 //! epistemic non-escalation over a content-addressed causal world record.
 
+pub mod epistemic;
 pub mod hash;
 pub mod ledger;
 pub mod percept;
 pub mod phoneme;
 pub mod russian;
+pub mod world;

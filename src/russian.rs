@@ -949,6 +949,7 @@ struct LexEntry {
 }
 
 /// Pronunciation-aware Russian lexicon for lattice intersection.
+#[derive(Clone)]
 pub struct RussianLexicon {
     entries: Vec<LexEntry>,
 }
@@ -1160,6 +1161,28 @@ impl RussianLexicon {
                     phones,
                     stressed_vowel_pos,
                 });
+            }
+            // Generate true unstressed & sandhi-assimilated proclitic allomorphs (`не откры́л`, `в ла́вке`, `на перепра́ве`)!
+            if PROCLITICS.contains(&stress_marked) {
+                for host in ["та́", "да́", "тату́"] {
+                    let phrase = format!("{stress_marked} {host}");
+                    let ptps = transcribe_russian(&phrase, prof);
+                    let clitic_phones: Vec<Phone> = ptps
+                        .into_iter()
+                        .filter(|t| t.word_index == 0)
+                        .map(|t| t.primary)
+                        .collect();
+                    if !clitic_phones.is_empty()
+                        && !variants
+                            .iter()
+                            .any(|v| v.phones == clitic_phones && v.stressed_vowel_pos.is_none())
+                    {
+                        variants.push(PronVariant {
+                            phones: clitic_phones,
+                            stressed_vowel_pos: None,
+                        });
+                    }
+                }
             }
         }
         if let Some(base) = variants.first().cloned() {
