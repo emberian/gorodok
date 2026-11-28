@@ -9,3 +9,4 @@ pub mod phoneme;
 pub mod russian;
 pub mod town;
 pub mod world;
+pub mod repair;

@@ -916,6 +916,7 @@ enum LexTokenKind {
     PolarParticle,   // ли / ль
     Wh(QuestionKind),
     IgnorancePhrase, // незна́ю / погляди́м / отку́дамнезна́ть
+    Know,
     AcceptWord,      // ла́дно / сде́лаю
     RefuseWord,      // отка́зываюсь / непонесу́
     Verb {
@@ -961,6 +962,54 @@ impl Default for RussianLexicon {
 }
 
 impl RussianLexicon {
+    /// Realize the slots using the same case and aspect entries that recognize speech.
+    pub(crate) fn claim_words(&self, prop: &ClaimProposition) -> Option<String> {
+        let entity = |e: &LexicalEntity, case| self.entity_word(e, case);
+        let mut words = Vec::new();
+        if let Some(actor) = &prop.subject {
+            words.push(entity(actor, CASE_NOM)?);
+        }
+        let stative = prop.predicate == ActionPredicate::SealIntact;
+        if prop.subject.is_none() {
+            if let Some(obj) = &prop.object {
+                words.push(entity(obj, if stative { CASE_NOM } else { CASE_ACC })?);
+            }
+        }
+        if !prop.polarity { words.push("не"); }
+        let feminine = matches!(prop.subject, Some(LexicalEntity::PersonName("Марфа" | "Дуня" | "Софья")));
+        let verb = self.entries.iter().find(|e| {
+            matches!(e.kind, LexTokenKind::Verb { pred, aspect, impersonal_pl }
+                if pred == prop.predicate && aspect == prop.aspect && impersonal_pl == prop.subject.is_none())
+                && (stative || prop.subject.is_none() || feminine == e.orth.trim_end_matches('́').ends_with('а'))
+        })?;
+        words.push(verb.orth);
+        if prop.subject.is_some() {
+            if let Some(obj) = &prop.object { words.push(entity(obj, CASE_ACC)?); }
+        }
+        if let Some(tool) = &prop.instrument { words.push(entity(tool, CASE_INS)?); }
+        if let Some(place) = &prop.place {
+            words.push("в");
+            words.push(entity(place, CASE_LOC)?);
+        }
+        Some(words.join(" "))
+    }
+
+    fn entity_word(&self, entity: &LexicalEntity, case: u8) -> Option<&'static str> {
+        self.entries.iter().find_map(|e| {
+            let ok = match (e.kind, entity) {
+                (LexTokenKind::Person { canon, cases }, LexicalEntity::PersonName(n))
+                | (LexTokenKind::Object { canon, cases }, LexicalEntity::ObjectKind(n)) => canon == *n && cases & case != 0,
+                (LexTokenKind::Place(name), LexicalEntity::PlaceKind(n)) => name == *n,
+                _ => false,
+            };
+            ok.then_some(e.orth)
+        })
+    }
+
+    pub(crate) fn name_word(&self, name: &'static str) -> Option<&'static str> {
+        self.entity_word(&LexicalEntity::PersonName(name), CASE_NOM)
+    }
+
     pub fn town_default() -> Self {
         let mut lex = Self { entries: Vec::new() };
 
@@ -977,6 +1026,8 @@ impl RussianLexicon {
         lex.add("не", LexTokenKind::Negation);
         lex.add("ли", LexTokenKind::PolarParticle);
         lex.add("незна́ю", LexTokenKind::IgnorancePhrase);
+        lex.add("зна́ю", LexTokenKind::Know);
+        lex.add("зна́ешь", LexTokenKind::Know);
         lex.add("погляди́м", LexTokenKind::IgnorancePhrase);
         lex.add("ла́дно", LexTokenKind::AcceptWord);
         lex.add("сде́лаю", LexTokenKind::AcceptWord);
@@ -1505,6 +1556,7 @@ fn interpret_tokens(
     let mut nom_acc_obj: Option<LexicalEntity> = None;
     let mut ins_obj: Option<LexicalEntity> = None;
     let mut place: Option<LexicalEntity> = None;
+    let mut saw_know = false;
     let mut saw_ignorance = false;
     let mut saw_accept = false;
     let mut saw_refuse = false;
@@ -1519,6 +1571,7 @@ fn interpret_tokens(
             LexTokenKind::Negation => negated = true,
             LexTokenKind::PolarParticle => saw_li = true,
             LexTokenKind::Wh(q) => wh = Some(q),
+            LexTokenKind::Know => saw_know = true,
             LexTokenKind::IgnorancePhrase => saw_ignorance = true,
             LexTokenKind::AcceptWord => saw_accept = true,
             LexTokenKind::RefuseWord => saw_refuse = true,
@@ -1556,7 +1609,7 @@ fn interpret_tokens(
     if saw_accept && verb.is_none() {
         return Some(ParsedSpeechAct::Accept);
     }
-    if saw_ignorance {
+    if saw_ignorance || (saw_know && negated && wh.is_none()) {
         return Some(ParsedSpeechAct::Evade);
     }
 

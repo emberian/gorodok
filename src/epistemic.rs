@@ -328,7 +328,7 @@ impl EpistemicAuditor {
         }
     }
 
-    fn check_referent_closure(
+    pub(crate) fn check_referent_closure(
         log_prefix: &[InhabitantPercept],
         memory: &PrivateMemory,
         lexicon: &RussianLexicon,
@@ -364,7 +364,7 @@ impl EpistemicAuditor {
         Ok(())
     }
 
-    fn verify_honest_assertion(
+    pub(crate) fn verify_honest_assertion(
         log_prefix: &[InhabitantPercept],
         memory: &PrivateMemory,
         lexicon: &RussianLexicon,
@@ -797,7 +797,7 @@ impl EpistemicAuditor {
         Ok(AuditGrade::Sufficient)
     }
 
-    fn verify_lie_edit(
+    pub(crate) fn verify_lie_edit(
         log_prefix: &[InhabitantPercept],
         memory: &PrivateMemory,
         lexicon: &RussianLexicon,
@@ -1026,7 +1026,7 @@ impl EpistemicAuditor {
         }
     }
 
-    fn has_dubious_surface_seal(percept: &InhabitantPercept, memory: &PrivateMemory) -> bool {
+    pub(crate) fn has_dubious_surface_seal(percept: &InhabitantPercept, memory: &PrivateMemory) -> bool {
         let PerceptObservation::Visual { objects, .. } = &percept.observation else {
             return false;
         };
@@ -1043,7 +1043,7 @@ impl EpistemicAuditor {
         })
     }
 
-    fn seal_marks_conflict(p_a: &InhabitantPercept, p_b: &InhabitantPercept) -> bool {
+    pub(crate) fn seal_marks_conflict(p_a: &InhabitantPercept, p_b: &InhabitantPercept) -> bool {
         let mark_of = |p: &InhabitantPercept| -> Option<crate::ledger::DieMarkId> {
             if let PerceptObservation::Visual { objects, .. } = &p.observation {
                 objects.iter().find_map(|o| match o.seal {
