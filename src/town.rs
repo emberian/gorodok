@@ -3,7 +3,7 @@ use crate::ledger::*;
 use crate::percept::{DayPart, PitchRegister};
 use crate::phoneme::{BandAttenuation, SoundChangeTransducer};
 use crate::russian::DialectProfile;
-use crate::world::{World, ResidentProfile};
+use crate::world::{ResidentProfile, World};
 
 pub const WORLD_SEED_BEREZOVKA: u64 = 0xB37E_20F4_A19C_5501;
 
@@ -73,20 +73,6 @@ pub const OBLIGATION_MARFA_SCROLL: ObligationId = ObligationId(2);
 pub const PUSHKIN_VERSE_LINE: &'static str = "Бу́ря мгло́ю не́бо кро́ет";
 pub const PROVERB_NEAR_HOMOPHONE: &'static str = "Фёдор укры́л сунду́к";
 
-fn mk_thing(
-    id: ThingId,
-    apparent_kind: &'static str,
-    custody: Custody,
-    kind: ThingKind,
-) -> ThingState {
-    ThingState {
-        id,
-        apparent_kind,
-        custody,
-        kind,
-    }
-}
-
 pub fn berezovka_residents() -> Vec<ResidentProfile> {
     use DialectProfile::*;
     use PitchRegister::*;
@@ -105,9 +91,32 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
         (RES_TIKHON, "Тихон", "дьячок-сказитель", NorthernOkanje, "ряса", "сутулый", TenorContralto, 128, Some(SoundChangeTransducer::northern_tsokanje_valley())),
         (RES_LUKA, "Лука", "перевозчик", SouthernGfricative, "армяк", "средний", Baritone, 116, None),
     ];
-    profiles.into_iter().map(|(id, name, role, dialect, coat, stature, voice_register, spectral_brightness, ear_transducer)| ResidentProfile {
-        id, name, role, dialect, coat, stature, voice_register, spectral_brightness, ear_transducer,
-    }).collect()
+    profiles
+        .into_iter()
+        .map(
+            |(
+                id,
+                name,
+                role,
+                dialect,
+                coat,
+                stature,
+                voice_register,
+                spectral_brightness,
+                ear_transducer,
+            )| ResidentProfile {
+                id,
+                name,
+                role,
+                dialect,
+                coat,
+                stature,
+                voice_register,
+                spectral_brightness,
+                ear_transducer,
+            },
+        )
+        .collect()
 }
 
 /// Constructs the deterministic initial `World` for Почтовая станция «Берёзовка».
@@ -133,9 +142,27 @@ fn build_station(inhabited: bool, seed: u64) -> World {
         (PLACE_KUZNITSA, "Кузница Самсона", "кузница", true, 0.78, 34.0, false),
         (PLACE_CHASOVNYA, "Придорожная часовня", "часовня", true, 0.75, 27.0, true),
     ];
-    let ferry = (PLACE_FERRY, "Речная переправа", "переправа", false, 0.14, 29.0, true);
-    for (id, name, archetype, indoor, base_light, ambient_noise_db, sky_visible) in places.into_iter().chain(inhabited.then_some(ferry)) {
-        let pl = PlaceState { id, name, archetype, indoor, base_light, ambient_noise_db, sky_visible };
+    let ferry = (
+        PLACE_FERRY,
+        "Речная переправа",
+        "переправа",
+        false,
+        0.14,
+        29.0,
+        true,
+    );
+    for (id, name, archetype, indoor, base_light, ambient_noise_db, sky_visible) in
+        places.into_iter().chain(inhabited.then_some(ferry))
+    {
+        let pl = PlaceState {
+            id,
+            name,
+            archetype,
+            indoor,
+            base_light,
+            ambient_noise_db,
+            sky_visible,
+        };
         ledger
             .insert_genesis(LedgerKey::Place(pl.id), LedgerValue::Place(pl), gen)
             .expect("valid genesis place");
@@ -149,11 +176,39 @@ fn build_station(inhabited: bool, seed: u64) -> World {
         (PORTAL_KUZNITSA_GATE, PLACE_DVOR, PLACE_KUZNITSA, "ворота кузницы", ApertureState::Closed, BandAttenuation::open_distance(3.0, 34.0), BandAttenuation::closed_timber_door(34.0)),
         (PORTAL_CHASOVNYA_DOOR, PLACE_DVOR, PLACE_CHASOVNYA, "паперть часовни", ApertureState::Open, BandAttenuation::open_distance(2.5, 28.0), BandAttenuation::closed_timber_door(29.0)),
     ];
-    let street = [(PORTAL_FERRY, PLACE_FERRY, "спуск к реке"), (PORTAL_HEARTH, PLACE_GORNITSA, "крыльцо горницы")];
-    let entrances = street.into_iter().filter(|_| inhabited).map(|(id, place, name)|
-        (id, PLACE_DVOR, place, name, ApertureState::Open, BandAttenuation::open_distance(3.0, 29.0), BandAttenuation::closed_timber_door(30.0)));
-    for (id, place_a, place_b, name, aperture, band_when_open, band_when_closed) in portals.into_iter().chain(entrances) {
-        let po = PortalState { id, place_a, place_b, name, aperture, band_when_open, band_when_closed, lock_tumblers: None, locked: false, band_when_shuttered: BandAttenuation::latched_shutter(0.0) };
+    let street = [
+        (PORTAL_FERRY, PLACE_FERRY, "спуск к реке"),
+        (PORTAL_HEARTH, PLACE_GORNITSA, "крыльцо горницы"),
+    ];
+    let entrances = street
+        .into_iter()
+        .filter(|_| inhabited)
+        .map(|(id, place, name)| {
+            (
+                id,
+                PLACE_DVOR,
+                place,
+                name,
+                ApertureState::Open,
+                BandAttenuation::open_distance(3.0, 29.0),
+                BandAttenuation::closed_timber_door(30.0),
+            )
+        });
+    for (id, place_a, place_b, name, aperture, band_when_open, band_when_closed) in
+        portals.into_iter().chain(entrances)
+    {
+        let po = PortalState {
+            id,
+            place_a,
+            place_b,
+            name,
+            aperture,
+            band_when_open,
+            band_when_closed,
+            lock_tumblers: None,
+            locked: false,
+            band_when_shuttered: BandAttenuation::latched_shutter(0.0),
+        };
         ledger
             .insert_genesis(LedgerKey::Portal(po.id), LedgerValue::Portal(po), gen)
             .expect("valid genesis portal");
@@ -184,126 +239,34 @@ fn build_station(inhabited: bool, seed: u64) -> World {
     }
 
     // Total conserved silver = 120 kopeks; total conserved wax = 2 (seal) + 4 (station) + 4 (Fyodor) = 10 units.
-    let things = [
-        mk_thing(
-            THING_SUMA,
-            "сума",
-            Custody::AtPlace(PLACE_KONTORA),
-            ThingKind::Container {
-                open: false,
-                lock_tumblers: None,
-                locked: false,
-                seal: SealFacet::Sealed {
-                    mark: OFFICIAL_UYEZD_MARK,
-                    wax_units: 2,
-                },
-                cord_nicked: false,
-            },
-        ),
-        mk_thing(
-            THING_SUNDUK,
-            "сундук",
-            Custody::AtPlace(PLACE_KONTORA),
-            ThingKind::Container {
-                open: false,
-                lock_tumblers: Some(OFFICIAL_CHEST_BITTING),
-                locked: true,
-                seal: SealFacet::Unsealed,
-                cord_nicked: false,
-            },
-        ),
-        mk_thing(
-            THING_SILVER_POUCH,
-            "серебро",
-            Custody::Inside(THING_SUNDUK),
-            ThingKind::SilverPouch { kopeks: 120 },
-        ),
-        mk_thing(
-            THING_OFFICIAL_KEY,
-            "ключ",
-            Custody::HeldBy(RES_PYOTR),
-            ThingKind::KeyMetal {
-                bitting: Some(OFFICIAL_CHEST_BITTING),
-            },
-        ),
-        mk_thing(
-            THING_OFFICIAL_DIE,
-            "печать",
-            Custody::HeldBy(RES_PYOTR),
-            ThingKind::SealDie {
-                mark: OFFICIAL_UYEZD_MARK,
-            },
-        ),
-        mk_thing(
-            THING_STATION_WAX,
-            "воск",
-            Custody::AtPlace(PLACE_KONTORA),
-            ThingKind::WaxStock { units: 4 },
-        ),
-        mk_thing(
-            THING_LOCKSMITH_FILE,
-            "напильник",
-            Custody::HeldBy(RES_FYODOR),
-            ThingKind::Tool {
-                instrument: InstrumentKind::LocksmithFile,
-            },
-        ),
-        mk_thing(
-            THING_BLANK_KEY,
-            "ключ",
-            Custody::HeldBy(RES_FYODOR),
-            ThingKind::KeyMetal { bitting: None },
-        ),
-        mk_thing(
-            THING_FYODOR_WAX,
-            "воск",
-            Custody::HeldBy(RES_FYODOR),
-            ThingKind::WaxStock { units: 4 },
-        ),
-        mk_thing(
-            THING_COUNTERFEIT_DIE,
-            "печать",
-            Custody::HeldBy(RES_FYODOR),
-            ThingKind::SealDie {
-                mark: COUNTERFEIT_DIE_MARK,
-            },
-        ),
-        mk_thing(
-            THING_LANTERN,
-            "фонарь",
-            Custody::HeldBy(RES_ARKHIP),
-            ThingKind::Tool {
-                instrument: InstrumentKind::Lantern,
-            },
-        ),
-        mk_thing(
-            THING_SEAL_LOUPE,
-            "лупа",
-            Custody::HeldBy(RES_SOFYA),
-            ThingKind::Tool {
-                instrument: InstrumentKind::SealLoupe,
-            },
-        ),
-        mk_thing(
-            THING_VERSE_SCROLL,
-            "письмо",
-            Custody::AtPlace(PLACE_KONTORA),
-            ThingKind::Document {
-                inscription: PUSHKIN_VERSE_LINE,
-            },
-        ),
-        mk_thing(
-            THING_PROVERB_SLIP,
-            "письмо",
-            Custody::AtPlace(PLACE_LAVKA),
-            ThingKind::Document {
-                inscription: PROVERB_NEAR_HOMOPHONE,
-            },
-        ),
+    use Custody::{AtPlace, HeldBy, Inside};
+    use ThingKind::*;
+    #[rustfmt::skip]
+    let stock = [
+        (THING_SUMA, "сума", AtPlace(PLACE_KONTORA), Container { open: false, lock_tumblers: None, locked: false, seal: SealFacet::Sealed { mark: OFFICIAL_UYEZD_MARK, wax_units: 2 }, cord_nicked: false }),
+        (THING_SUNDUK, "сундук", AtPlace(PLACE_KONTORA), Container { open: false, lock_tumblers: Some(OFFICIAL_CHEST_BITTING), locked: true, seal: SealFacet::Unsealed, cord_nicked: false }),
+        (THING_SILVER_POUCH, "серебро", Inside(THING_SUNDUK), SilverPouch { kopeks: 120 }),
+        (THING_OFFICIAL_KEY, "ключ", HeldBy(RES_PYOTR), KeyMetal { bitting: Some(OFFICIAL_CHEST_BITTING) }),
+        (THING_OFFICIAL_DIE, "печать", HeldBy(RES_PYOTR), SealDie { mark: OFFICIAL_UYEZD_MARK }),
+        (THING_STATION_WAX, "воск", AtPlace(PLACE_KONTORA), WaxStock { units: 4 }),
+        (THING_LOCKSMITH_FILE, "напильник", HeldBy(RES_FYODOR), Tool { instrument: InstrumentKind::LocksmithFile }),
+        (THING_BLANK_KEY, "ключ", HeldBy(RES_FYODOR), KeyMetal { bitting: None }),
+        (THING_FYODOR_WAX, "воск", HeldBy(RES_FYODOR), WaxStock { units: 4 }),
+        (THING_COUNTERFEIT_DIE, "печать", HeldBy(RES_FYODOR), SealDie { mark: COUNTERFEIT_DIE_MARK }),
+        (THING_LANTERN, "фонарь", HeldBy(RES_ARKHIP), Tool { instrument: InstrumentKind::Lantern }),
+        (THING_SEAL_LOUPE, "лупа", HeldBy(RES_SOFYA), Tool { instrument: InstrumentKind::SealLoupe }),
+        (THING_VERSE_SCROLL, "письмо", AtPlace(PLACE_KONTORA), Document { inscription: PUSHKIN_VERSE_LINE }),
+        (THING_PROVERB_SLIP, "письмо", AtPlace(PLACE_LAVKA), Document { inscription: PROVERB_NEAR_HOMOPHONE }),
     ];
-    for th in things {
+    for (id, apparent_kind, custody, kind) in stock {
+        let item = ThingState {
+            id,
+            apparent_kind,
+            custody,
+            kind,
+        };
         ledger
-            .insert_genesis(LedgerKey::Thing(th.id), LedgerValue::Thing(th), gen)
+            .insert_genesis(LedgerKey::Thing(id), LedgerValue::Thing(item), gen)
             .expect("valid genesis thing");
     }
 
@@ -326,16 +289,23 @@ fn build_station(inhabited: bool, seed: u64) -> World {
         .insert_genesis(LedgerKey::BellCounter, LedgerValue::BellCounter(0), gen)
         .expect("valid genesis bell");
     ledger
-        .insert_genesis(LedgerKey::WeatherRainDb, LedgerValue::WeatherRainDb(0.0), gen)
+        .insert_genesis(
+            LedgerKey::WeatherRainDb,
+            LedgerValue::WeatherRainDb(0.0),
+            gen,
+        )
         .expect("valid genesis rain");
 
     World::new(
         seed,
-        if inhabited {DayPart::Night} else {DayPart::Dusk},
+        if inhabited {
+            DayPart::Night
+        } else {
+            DayPart::Dusk
+        },
         Some(OFFICIAL_UYEZD_MARK),
         ledger,
         berezovka_residents(),
     )
     .expect("valid Berezovka world conservation")
 }
-

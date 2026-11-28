@@ -387,6 +387,15 @@ impl World {
         w1.visible_percepts(resident) == w2.visible_percepts(resident)
     }
 
+    /// Engine-side transcript inspection: resolve the immediate physical cause of a
+    /// viewer-local observation. Genesis room glances have no event.
+    pub fn observation_event(&self, resident: ResidentId, seq: PerceptSeq) -> Option<&CausalEvent> {
+        let log = self.percept_logs.get(&resident)?;
+        let seal = log.sealed_slice().get(seq.0 as usize)?.provenance();
+        let id = seal.cause_events.first()?;
+        self.events.iter().find(|event| event.id == *id)
+    }
+
     /// Computes the exact causal ancestry (`EventId`s of physical actions + testimony chains)
     /// behind `resident`'s observations up to `max_seq` (inclusive).
     pub fn causal_sources(
