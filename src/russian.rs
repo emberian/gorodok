@@ -964,31 +964,69 @@ impl Default for RussianLexicon {
 impl RussianLexicon {
     /// Realize the slots using the same case and aspect entries that recognize speech.
     pub(crate) fn claim_words(&self, prop: &ClaimProposition) -> Option<String> {
+        self.clause_words(prop, false)
+    }
+
+    pub(crate) fn question_words(
+        &self,
+        kind: QuestionKind,
+        prop: &ClaimProposition,
+    ) -> Option<String> {
+        match kind {
+            QuestionKind::Who => self.clause_words(prop, true),
+            QuestionKind::HowKnow => Some(["отку́да", "зна́ешь"].join(" ")),
+            QuestionKind::Where => {
+                Some(["где", self.entity_word(prop.object.as_ref()?, CASE_NOM)?].join(" "))
+            }
+            QuestionKind::PolarYesNo => self.claim_words(prop),
+            _ => None,
+        }
+    }
+
+    fn clause_words(&self, prop: &ClaimProposition, who: bool) -> Option<String> {
         let entity = |e: &LexicalEntity, case| self.entity_word(e, case);
         let mut words = Vec::new();
-        if let Some(actor) = &prop.subject {
+        if who {
+            words.push("кто");
+        } else if let Some(actor) = &prop.subject {
             words.push(entity(actor, CASE_NOM)?);
         }
         let stative = prop.predicate == ActionPredicate::SealIntact;
-        if prop.subject.is_none() {
+        let impersonal = prop.subject.is_none() && !who;
+        if impersonal {
             if let Some(obj) = &prop.object {
                 words.push(entity(obj, if stative { CASE_NOM } else { CASE_ACC })?);
             }
         }
-        if !prop.polarity { words.push("не"); }
-        let feminine = matches!(prop.subject, Some(LexicalEntity::PersonName("Марфа" | "Дуня" | "Софья")));
+        if !prop.polarity {
+            words.push("не");
+        }
+        let feminine = matches!(
+            prop.subject,
+            Some(LexicalEntity::PersonName("Марфа" | "Дуня" | "Софья"))
+        );
         let verb = self.entries.iter().find(|e| {
             matches!(e.kind, LexTokenKind::Verb { pred, aspect, impersonal_pl }
-                if pred == prop.predicate && aspect == prop.aspect && impersonal_pl == prop.subject.is_none())
-                && (stative || prop.subject.is_none() || feminine == e.orth.trim_end_matches('́').ends_with('а'))
+                if pred == prop.predicate && aspect == prop.aspect && impersonal_pl == impersonal)
+                && (stative
+                    || impersonal
+                    || (!who && feminine) == e.orth.trim_end_matches('́').ends_with('а'))
         })?;
         words.push(verb.orth);
-        if prop.subject.is_some() {
-            if let Some(obj) = &prop.object { words.push(entity(obj, CASE_ACC)?); }
+        if !impersonal {
+            if let Some(obj) = &prop.object {
+                words.push(entity(obj, CASE_ACC)?);
+            }
         }
-        if let Some(tool) = &prop.instrument { words.push(entity(tool, CASE_INS)?); }
+        if let Some(tool) = &prop.instrument {
+            words.push(entity(tool, CASE_INS)?);
+        }
         if let Some(place) = &prop.place {
-            words.push("в");
+            words.push(if *place == LexicalEntity::PlaceKind("переправа") {
+                "на"
+            } else {
+                "в"
+            });
             words.push(entity(place, CASE_LOC)?);
         }
         Some(words.join(" "))
@@ -998,12 +1036,37 @@ impl RussianLexicon {
         self.entries.iter().find_map(|e| {
             let ok = match (e.kind, entity) {
                 (LexTokenKind::Person { canon, cases }, LexicalEntity::PersonName(n))
-                | (LexTokenKind::Object { canon, cases }, LexicalEntity::ObjectKind(n)) => canon == *n && cases & case != 0,
+                | (LexTokenKind::Object { canon, cases }, LexicalEntity::ObjectKind(n)) => {
+                    canon == *n && cases & case != 0
+                }
                 (LexTokenKind::Place(name), LexicalEntity::PlaceKind(n)) => name == *n,
                 _ => false,
             };
             ok.then_some(e.orth)
         })
+    }
+
+    pub(crate) fn delivery_request(
+        &self,
+        recipient: &'static str,
+        item: &'static str,
+        destination: &str,
+    ) -> Option<String> {
+        let name = self.name_word(recipient)?;
+        let object = self.entity_word(&LexicalEntity::ObjectKind(item), CASE_ACC)?;
+        let place = match destination {
+            "переправа" => "перепра́ву",
+            "часовня" => "часо́вню",
+            "контора" => "конто́ру",
+            "лавка" => "ла́вку",
+            _ => return None,
+        };
+        let prep = if destination == "переправа" {
+            "на"
+        } else {
+            "в"
+        };
+        Some(format!("{name}, отнеси́ {object} {prep} {place}"))
     }
 
     pub(crate) fn name_word(&self, name: &'static str) -> Option<&'static str> {
@@ -1085,9 +1148,11 @@ impl RussianLexicon {
             ("верну́л", ActionPredicate::Return, VerbalAspect::Perfective, false),
             ("возвраща́л", ActionPredicate::Return, VerbalAspect::Imperfective, false),
             ("уви́дел", ActionPredicate::See, VerbalAspect::Perfective, false),
+            ("ви́дели", ActionPredicate::See, VerbalAspect::Imperfective, true),
             ("ви́дел", ActionPredicate::See, VerbalAspect::Imperfective, false),
             ("пообеща́л", ActionPredicate::PledgeAct, VerbalAspect::Perfective, false),
             ("обеща́л", ActionPredicate::PledgeAct, VerbalAspect::Imperfective, false),
+            ("отнеси́", ActionPredicate::PledgeAct, VerbalAspect::Perfective, false),
             ("отнесу́", ActionPredicate::PledgeAct, VerbalAspect::Perfective, false),
         ];
         for (w, pred, aspect, impersonal_pl) in verbs {
@@ -1173,7 +1238,11 @@ impl RussianLexicon {
             ("по́чту", "контора"),
             ("напо́чту", "контора"),
             ("перепра́ве", "переправа"),
+            ("перепра́ву", "переправа"),
+            ("конто́ру", "контора"),
+            ("ла́вку", "лавка"),
             ("часо́вне", "часовня"),
+            ("часо́вню", "часовня"),
             ("до́ма", "дома_жилище"),
             ("дома́", "дома_здания"),
         ];
@@ -1680,7 +1749,10 @@ fn interpret_tokens(
     if let Some(q_kind) = wh {
         return Some(ParsedSpeechAct::Ask {
             kind: q_kind,
-            focus: prop,
+            focus: if q_kind==QuestionKind::Where && prop.is_none() {
+                subject_name.map(|name|ClaimProposition{subject:None,predicate:ActionPredicate::See,aspect:VerbalAspect::Imperfective,
+                    object:Some(LexicalEntity::PersonName(name)),instrument:None,place:None,polarity:true})
+            } else {prop},
         });
     }
 
