@@ -868,7 +868,6 @@ pub struct ResidentEndowment {
     pub acquaintances: Vec<AcquaintancePrior>,
     pub places: Vec<&'static str>,
     pub rooms: BTreeMap<&'static str, crate::calculus::RoomSurvey>,
-    pub casts: BTreeMap<(ActionPredicate, &'static str), crate::calculus::Cast>,
 }
 
 /// Familiar appearance and voice profile of a town resident.

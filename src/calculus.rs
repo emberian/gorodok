@@ -84,15 +84,13 @@ pub struct RoomSurvey {
     pub witness_recognition: BTreeMap<ResidentRef, BTreeSet<EntityRef>>,
 }
 
-/// A finite, exhaustive cast for a particular role, with visible (coat, stature)
-/// signatures. Supplied at genesis for a puzzle with a known cast.
-pub type Cast = BTreeMap<EntityRef, (&'static str, &'static str)>;
+/// Light below which a figure's outline and what it is doing cannot be made out.
+pub const SILHOUETTE_LIGHT_MIN: f32 = 0.15;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TrustAssumption {
     Survey(PlaceRef),
     ContinuousRegister(PortalRef),
-    ExhaustiveCast(Pred, ObjRef),
     SharedView(ResidentRef, PerceptSeq),
     /// Acoustic interpretation and conversational reference to this prior event.
     QuestionTopic(PerceptSeq, PerceptSeq),
@@ -107,6 +105,8 @@ pub struct Judgement {
     pub assumptions: Assumptions,
     /// Largest sequence read by this derivation, including discharged subproofs.
     pub latest: Option<PerceptSeq>,
+    /// Hypotheses this derivation actually rests on and has not yet discharged.
+    pub open: BTreeSet<F>,
 }
 impl Judgement {
     fn new(conclusion: F) -> Self {
@@ -114,10 +114,12 @@ impl Judgement {
             conclusion,
             assumptions: BTreeSet::new(),
             latest: None,
+            open: BTreeSet::new(),
         }
     }
     fn use_premise(&mut self, other: &Self) {
         self.assumptions.extend(other.assumptions.iter().cloned());
+        self.open.extend(other.open.iter().cloned());
         self.latest = self.latest.max(other.latest);
     }
 }
@@ -130,8 +132,8 @@ pub enum CueSelector {
     Action,
     Occupants,
     Counter(PortalRef),
-    PossibleActors,
-    /// The question must identify this exact earlier action and interrogative focus.
+    /// The question must identify this exact earlier action. `Did(Some(x), ..)` is
+    /// matched only by a yes/no question that names x; `Did(None, ..)` only by "who".
     IgnoranceAbout(F),
     IgnoranceWords,
 }
@@ -166,10 +168,20 @@ pub enum ProofTerm {
         watches: Vec<Self>,
         eliminations: Vec<Self>,
     },
-    /// Rule out an actor outside a known exhaustive cast for this role.
-    RoleExclusion {
-        exists: Box<Self>,
-        other: EntityRef,
+    /// An unrecognized figure seen acting at `scene` is one of the people counted in
+    /// the room earlier, provided nobody entered since. Names come from percepts and
+    /// the conservation of bodies, never from a list of who is supposed to exist.
+    FigureAmong {
+        occupants: Box<Self>,
+        watches: Vec<Self>,
+        scene: PerceptSeq,
+    },
+    /// A witness with a clear view asked who did it. Every candidate that witness
+    /// would have recognized is removed at once; exactly one must remain.
+    WhoIgnoranceResolve {
+        options: Box<Self>,
+        witness: ResidentRef,
+        announcement: Box<Self>,
     },
     CoPresentWitnessing {
         scene: PerceptSeq,
@@ -196,6 +208,10 @@ pub enum ProofError {
     UnmonitoredIntervalOrPortal,
     UneliminatedCandidate,
     WrongAnnouncement,
+    /// An implication whose body never uses its hypothesis proves nothing about it.
+    VacuousHypothesis,
+    /// The premises rule out every candidate: some trust assumption is false.
+    InconsistentAssumptions,
 }
 use ProofError as E;
 type Result<T> = std::result::Result<T, ProofError>;
@@ -305,6 +321,39 @@ impl<'a> Checker<'a> {
         Ok((*name, room))
     }
 
+    /// Both readings must be of one plaque seen from one room, and no reading the
+    /// resident took in between may run backwards: a reset that was seen is not a watch.
+    fn register_ran_on(&self, portal: PortalRef, from: PerceptSeq, to: PerceptSeq) -> Result<()> {
+        let (room, survey) = self.room(self.at(from)?)?;
+        if self.room(self.at(to)?)?.0 != room {
+            return Err(E::MismatchedPremise);
+        }
+        let display = survey.portals.get(portal).ok_or(E::CueUnavailable)?;
+        let mut last = (0u64, 0u64);
+        for seq in from.0..=to.0 {
+            let p = self.at(PerceptSeq(seq))?;
+            let Ok(cues) = objects(p) else { continue };
+            if self.room(p).map(|r| r.0) != Ok(room)
+                || !(p.place_cue.light_level >= INSCRIPTION_READ_LIGHT_MIN)
+            {
+                continue;
+            }
+            for face in cues.iter().filter(|o| o.apparent_kind == *display) {
+                let Some((a, b)) = face.inscription_text.and_then(|s| s.split_once('/')) else {
+                    continue;
+                };
+                let (Ok(a), Ok(b)) = (a.parse::<u64>(), b.parse::<u64>()) else {
+                    continue;
+                };
+                if a < last.0 || b < last.1 {
+                    return Err(E::UnmonitoredIntervalOrPortal);
+                }
+                last = (a, b);
+            }
+        }
+        Ok(())
+    }
+
     fn fixture_room(&self, obj: ObjRef) -> Result<(PlaceRef, &RoomSurvey)> {
         let (name, survey) = unique(
             self.endowment
@@ -358,6 +407,9 @@ impl<'a> Checker<'a> {
             }
             CueSelector::Action => {
                 let (pred, obj, aspect, actor) = action(p)?;
+                if !(light >= SILHOUETTE_LIGHT_MIN) {
+                    return Err(E::CueUnavailable);
+                }
                 F::Did(self.named(actor), pred, obj, aspect, t)
             }
             CueSelector::Presence(_) | CueSelector::Occupants => {
@@ -417,25 +469,6 @@ impl<'a> Checker<'a> {
                     seq,
                 )
             }
-            CueSelector::PossibleActors => {
-                let (pred, obj, aspect, actor) = action(p)?;
-                let cast = self
-                    .endowment
-                    .casts
-                    .get(&(pred, obj))
-                    .ok_or(E::CueUnavailable)?;
-                assumptions.insert(TrustAssumption::ExhaustiveCast(pred, obj));
-                alternatives(
-                    cast.iter()
-                        .filter(|(name, (coat, stature))| {
-                            self.named(actor)
-                                .map_or(*coat == actor.coat && *stature == actor.stature, |id| {
-                                    id == **name
-                                })
-                        })
-                        .map(|(name, _)| F::Did(Some(name), pred, obj, aspect, t)),
-                )?
-            }
             CueSelector::IgnoranceWords => {
                 use crate::russian::{transcribe_russian, DialectProfile};
                 let (speaker, lattice) = self.speech(p)?;
@@ -467,7 +500,7 @@ impl<'a> Checker<'a> {
                 F::HeardIgnoranceWords(speaker, seq)
             }
             CueSelector::IgnoranceAbout(f) => {
-                let F::Did(Some(name), pred, obj, aspect, span) = f else {
+                let F::Did(name, pred, obj, aspect, span) = f else {
                     return Err(E::WrongAnnouncement);
                 };
                 if *span != TimeSpan::at(span.start) || span.end >= seq {
@@ -487,9 +520,11 @@ impl<'a> Checker<'a> {
                     else {
                         return false;
                     };
-                    let subject = match kind {
-                        QuestionKind::PolarYesNo => Some(LexicalEntity::PersonName(name)),
-                        QuestionKind::Who => None,
+                    let subject = match (kind, name) {
+                        (QuestionKind::PolarYesNo, Some(name)) => {
+                            Some(LexicalEntity::PersonName(name))
+                        }
+                        (QuestionKind::Who, None) => None,
                         _ => return false,
                     };
                     prop == &ClaimProposition {
@@ -526,6 +561,7 @@ impl<'a> Checker<'a> {
             conclusion,
             assumptions,
             latest: Some(seq),
+            open: BTreeSet::new(),
         })
     }
 
@@ -533,15 +569,22 @@ impl<'a> Checker<'a> {
         use ProofTerm::*;
         match term {
             PerceptLeaf(s, cue) => self.leaf(*s, cue),
-            Hypothesis(f) => context
-                .contains(f)
-                .then(|| Judgement::new(f.clone()))
-                .ok_or(E::OpenHypothesis),
+            Hypothesis(f) => {
+                if !context.contains(f) {
+                    return Err(E::OpenHypothesis);
+                }
+                let mut j = Judgement::new(f.clone());
+                j.open.insert(f.clone());
+                Ok(j)
+            }
             ImpliesIntro { hypothesis, body } => {
                 context.push(hypothesis.clone());
                 let result = self.check(body, context);
                 context.pop();
                 let mut j = result?;
+                if !j.open.remove(hypothesis) {
+                    return Err(E::VacuousHypothesis);
+                }
                 j.conclusion = F::Implies(Box::new(hypothesis.clone()), Box::new(j.conclusion));
                 Ok(j)
             }
@@ -592,6 +635,7 @@ impl<'a> Checker<'a> {
                         F::PortalReading(p, a, b, t),
                         F::PortalReading(q, c, d, u),
                     ) if p == q && t < u => {
+                        self.register_ran_on(p, *t, *u)?;
                         let delta = |x: u64, y: u64| {
                             y.checked_sub(x)
                                 .and_then(|v| u16::try_from(v).ok())
@@ -641,7 +685,8 @@ impl<'a> Checker<'a> {
                         IgnoranceAnnouncementElim { .. },
                         F::Implies(h, k),
                         F::AnnouncedIgnorance(b, psi, t),
-                    ) if matches!(k.as_ref(), F::Knows(a,phi) if a == b && phi == psi)
+                    ) if matches!(k.as_ref(), F::Knows(a,phi) if a == b && phi == psi && phi == h)
+                        && matches!(h.as_ref(), F::Did(Some(_), ..))
                         && first.latest.is_none_or(|s| s < *t) =>
                     {
                         first.assumptions.insert(TrustAssumption::Trust(b));
@@ -721,10 +766,11 @@ impl<'a> Checker<'a> {
                 let mut event_time = span;
                 if let Some(proof) = localized_event {
                     let event = self.check(proof, context)?;
-                    let F::Did(_, p, o, Aspect::Perfective, t) = event.conclusion else {
+                    let F::Did(seen, p, o, Aspect::Perfective, t) = event.conclusion else {
                         return Err(E::MismatchedPremise);
                     };
-                    if (p, o) != (pred, obj)
+                    // A recognized actor is that person; exclusion cannot rename them.
+                    if seen.is_some_and(|who| who != *suspect) || (p, o) != (pred, obj)
                         || t != TimeSpan::at(t.start)
                         || !span.covers(t)
                         || self.room(self.at(t.start)?)?.0 != room
@@ -741,7 +787,7 @@ impl<'a> Checker<'a> {
                     let other = match &e.conclusion {
                         F::Not(no) => match **no {
                             F::Did(Some(other), p, o, Aspect::Perfective, t)
-                                if (p, o, t) == (pred, obj, span) =>
+                                if (p, o, t) == (pred, obj, event_time) =>
                             {
                                 other
                             }
@@ -759,31 +805,154 @@ impl<'a> Checker<'a> {
                 if !remaining.is_empty() {
                     return Err(E::UneliminatedCandidate);
                 }
-                j.conclusion = F::Did(Some(suspect), pred, obj, Aspect::Perfective, span);
+                j.conclusion = F::Did(Some(suspect), pred, obj, Aspect::Perfective, event_time);
                 Ok(j)
             }
-            RoleExclusion { exists, other } => {
-                let mut j = self.check(exists, context)?;
-                let F::ExistsActor(pred, obj, span) = j.conclusion else {
-                    return Err(E::MismatchedPremise);
+            FigureAmong {
+                occupants,
+                watches,
+                scene,
+            } => {
+                let mut j = self.check(occupants, context)?;
+                let (room, present, when) = match &j.conclusion {
+                    F::RoomOccupants(room, present, when) => (*room, present.clone(), *when),
+                    _ => return Err(E::MismatchedPremise),
                 };
-                let cast = self
-                    .endowment
-                    .casts
-                    .get(&(pred, obj))
-                    .ok_or(E::CueUnavailable)?;
-                if cast.is_empty() || cast.contains_key(other) {
+                let p = self.at(*scene)?;
+                let (pred, obj, aspect, figure) = action(p)?;
+                let (seen_room, survey) = self.room(p)?;
+                if seen_room != room
+                    || when != TimeSpan::at(when.start)
+                    || when.start >= *scene
+                    || !(p.place_cue.light_level >= SILHOUETTE_LIGHT_MIN)
+                {
                     return Err(E::MismatchedPremise);
                 }
+                // Nobody may have come in between the count and the scene.
+                let mut coverage: BTreeMap<PortalRef, Vec<TimeSpan>> = BTreeMap::new();
+                for watch in watches {
+                    let w = self.check(watch, context)?;
+                    match w.conclusion {
+                        F::PortalWatched(id, t, WatchCounts { entries: 0, .. })
+                            if t.start < t.end =>
+                        {
+                            coverage.entry(id).or_default().push(t)
+                        }
+                        _ => return Err(E::UnmonitoredIntervalOrPortal),
+                    }
+                    j.use_premise(&w);
+                }
+                if survey.portals.is_empty() {
+                    return Err(E::UnmonitoredIntervalOrPortal);
+                }
+                for portal in survey.portals.keys() {
+                    let spans = coverage
+                        .get_mut(portal)
+                        .ok_or(E::UnmonitoredIntervalOrPortal)?;
+                    spans.sort_unstable();
+                    let mut through = when.start;
+                    for t in spans {
+                        if t.start > through {
+                            break;
+                        }
+                        through = through.max(t.end);
+                    }
+                    if through < *scene {
+                        return Err(E::UnmonitoredIntervalOrPortal);
+                    }
+                }
+                let PerceptObservation::Visual { actors: then, .. } = &self.at(when.start)?.observation
+                else {
+                    return Err(E::MismatchedPremise);
+                };
+                let PerceptObservation::Visual { actors: now, .. } = &p.observation else {
+                    return Err(E::CueUnavailable);
+                };
+                let candidates: Vec<EntityRef> = match self.named(figure) {
+                    Some(id) => present.contains(id).then_some(id).into_iter().collect(),
+                    None => present
+                        .iter()
+                        .copied()
+                        // Build does not change between two looks; a coat can.
+                        .filter(|name| {
+                            then.iter().any(|a| {
+                                self.named(a) == Some(*name) && a.stature == figure.stature
+                            })
+                        })
+                        // A body recognized elsewhere in the same view is not the figure.
+                        .filter(|name| {
+                            !now.iter()
+                                .any(|a| !std::ptr::eq(a, figure) && self.named(a) == Some(*name))
+                        })
+                        .collect(),
+                };
+                j.assumptions.insert(TrustAssumption::Survey(room));
+                j.latest = j.latest.max(Some(*scene));
+                j.conclusion = alternatives(
+                    candidates
+                        .into_iter()
+                        .map(|name| F::Did(Some(name), pred, obj, aspect, TimeSpan::at(*scene))),
+                )
+                .map_err(|_| E::InconsistentAssumptions)?;
+                Ok(j)
+            }
+            WhoIgnoranceResolve {
+                options,
+                witness,
+                announcement,
+            } => {
+                let FigureAmong { scene, .. } = options.as_ref() else {
+                    return Err(E::MismatchedPremise);
+                };
+                let mut j = self.check(options, context)?;
+                let said = self.check(announcement, context)?;
+                let mut names = Vec::new();
+                let mut rest = &j.conclusion;
+                let event = loop {
+                    let (head, tail) = match rest {
+                        F::Or(a, b) => (&**a, Some(&**b)),
+                        f => (f, None),
+                    };
+                    let F::Did(Some(name), pred, obj, aspect, t) = head else {
+                        return Err(E::MismatchedPremise);
+                    };
+                    names.push(*name);
+                    match tail {
+                        Some(next) => rest = next,
+                        None => break (*pred, *obj, *aspect, *t),
+                    }
+                };
+                let (pred, obj, aspect, t) = event;
+                match &said.conclusion {
+                    F::AnnouncedIgnorance(speaker, about, asked)
+                        if speaker == witness
+                            && **about == F::Did(None, pred, obj, aspect, t)
+                            && *asked > *scene => {}
+                    _ => return Err(E::WrongAnnouncement),
+                }
+                let p = self.at(*scene)?;
+                let presence = self.leaf(*scene, &CueSelector::Presence(witness))?;
+                let (_, survey) = self.room(p)?;
+                let recognizes = survey
+                    .witness_recognition
+                    .get(witness)
+                    .ok_or(E::CueUnavailable)?;
+                if !(p.place_cue.light_level >= FACE_RECOGNITION_CLARITY_MIN) {
+                    return Err(E::CueUnavailable);
+                }
+                // The witness is not asking about themself.
+                names.retain(|name| !recognizes.contains(name) && name != witness);
+                let culprit = match names[..] {
+                    [one] => one,
+                    [] => return Err(E::InconsistentAssumptions),
+                    _ => return Err(E::UneliminatedCandidate),
+                };
+                j.use_premise(&said);
+                j.use_premise(&presence);
                 j.assumptions
-                    .insert(TrustAssumption::ExhaustiveCast(pred, obj));
-                j.conclusion = F::Not(Box::new(F::Did(
-                    Some(other),
-                    pred,
-                    obj,
-                    Aspect::Perfective,
-                    span,
-                )));
+                    .insert(TrustAssumption::SharedView(witness, *scene));
+                j.assumptions.insert(TrustAssumption::Trust(witness));
+                j.conclusion = F::Did(Some(culprit), pred, obj, aspect, t);
                 Ok(j)
             }
             CoPresentWitnessing {
@@ -821,8 +990,7 @@ impl<'a> Checker<'a> {
                     // Compatibility is non-monotone: weakening a known fact to an arbitrary
                     // disjunction cannot introduce a new possible world. Recompute the actual cast.
                     F::Or(..) => {
-                        let choices = self.leaf(*scene, &CueSelector::PossibleActors)?;
-                        if choices.conclusion != j.conclusion {
+                        if !matches!(event.as_ref(), FigureAmong { scene: s, .. } if s == scene) {
                             return Err(E::MismatchedPremise);
                         }
                         fn possible(f: F, witness: ResidentRef) -> F {
@@ -834,7 +1002,6 @@ impl<'a> Checker<'a> {
                                 atom => F::CouldKnow(witness, Box::new(atom)),
                             }
                         }
-                        j.use_premise(&choices);
                         j.conclusion = possible(j.conclusion, witness);
                     }
                     _ => return Err(E::MismatchedPremise),

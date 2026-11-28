@@ -37,19 +37,6 @@ fn endowment() -> ResidentEndowment {
             },
         )]
         .into(),
-        casts: [
-            (
-                (Pred::Take, BAG),
-                [
-                    (ANNA, ("тулуп", "средний")),
-                    (BORIS, ("тулуп", "средний")),
-                    ("Егор", ("пальто", "высокий")),
-                ]
-                .into(),
-            ),
-            ((Pred::Open, BOX), [(ANNA, ("тулуп", "средний"))].into()),
-        ]
-        .into(),
     }
 }
 fn label(kind: &'static str) -> ObjectFacetCue {
@@ -189,14 +176,20 @@ fn each_additional_candidate_requires_an_elimination() {
         check_proof(&log, &e, &exclusion(full_watch(), vec![])),
         Err(ProofError::UneliminatedCandidate)
     );
-    let elim = T::RoleExclusion {
-        exists: Box::new(endpoint()),
-        other: BORIS,
+    // Being absent from somebody's list of usual suspects is not an alibi. The only
+    // eliminations are a place elsewhere or a witness who would have known.
+    let vacuous = T::ImpliesIntro {
+        hypothesis: F::Did(Some(BORIS), Pred::Open, BOX, Aspect::Perfective, window()),
+        body: Box::new(leaf(0, CueSelector::Presence(ANNA))),
     };
-    let j = check_proof(&log, &e, &exclusion(full_watch(), vec![elim])).unwrap();
-    assert!(j
-        .assumptions
-        .contains(&TrustAssumption::ExhaustiveCast(Pred::Open, BOX)));
+    assert_eq!(
+        check_proof(&log, &e, &vacuous),
+        Err(ProofError::VacuousHypothesis)
+    );
+    assert_eq!(
+        check_proof(&log, &e, &exclusion(full_watch(), vec![leaf(0, CueSelector::Presence(BORIS))])),
+        Err(ProofError::MismatchedPremise)
+    );
 }
 #[test]
 fn optics_and_local_object_identity_constrain_leaves() {
@@ -232,17 +225,20 @@ fn optics_and_local_object_identity_constrain_leaves() {
         Err(ProofError::AmbiguousReference)
     );
 }
-fn theft(who: EntityRef) -> F {
-    F::Did(
-        Some(who),
-        Pred::Take,
-        BAG,
-        Aspect::Perfective,
-        TimeSpan::at(PerceptSeq(0)),
-    )
+const SCENE: PerceptSeq = PerceptSeq(1);
+fn theft(who: Option<EntityRef>) -> F {
+    F::Did(who, Pred::Take, BAG, Aspect::Perfective, TimeSpan::at(SCENE))
+}
+/// Everyone is counted in good light before the lamp is turned down.
+fn roll_call() -> InhabitantPercept {
+    let mut p = frame(0, "0/0", "0/0");
+    if let PerceptObservation::Visual { actors, .. } = &mut p.observation {
+        *actors = vec![person(ANNA), person(BORIS), person(GUARD)];
+    }
+    p
 }
 fn theft_scene() -> InhabitantPercept {
-    let mut p = frame(0, "0/0", "0/0");
+    let mut p = frame(SCENE.0, "0/0", "0/0");
     p.day_part = Some(DayPart::Dusk);
     if let PerceptObservation::Visual {
         actors,
@@ -264,8 +260,8 @@ fn theft_scene() -> InhabitantPercept {
     }
     p
 }
-fn asks(words: &str, contour: IntonationContour) -> InhabitantPercept {
-    let mut p = frame(1, "0/0", "0/0");
+fn says(seq: u32, who: EntityRef, words: &str, contour: IntonationContour) -> InhabitantPercept {
+    let mut p = frame(seq, "0/0", "0/0");
     p.day_part = Some(DayPart::Dawn);
     p.observation = PerceptObservation::Speech {
         voice: VoiceCue {
@@ -276,73 +272,77 @@ fn asks(words: &str, contour: IntonationContour) -> InhabitantPercept {
         },
         co_visible_actor: Some(VisualActorCue {
             speaking_now: true,
-            ..person(GUARD)
+            ..person(who)
         }),
         lattice: synthesize_russian_lattice(words, DialectProfile::MoscowStandard, contour, 32.0),
     };
     p
 }
-fn conditional() -> T {
-    T::ImpliesIntro {
-        hypothesis: theft(ANNA),
-        body: Box::new(T::CoPresentWitnessing {
-            scene: PerceptSeq(0),
-            witness: GUARD,
-            event: Box::new(T::Hypothesis(theft(ANNA))),
-        }),
+fn asks(words: &str, contour: IntonationContour) -> InhabitantPercept {
+    says(2, GUARD, words, contour)
+}
+fn options() -> T {
+    T::FigureAmong {
+        occupants: Box::new(leaf(0, CueSelector::Occupants)),
+        watches: vec![watch("door", 0, 1), watch("shutter", 0, 1)],
+        scene: SCENE,
     }
 }
-fn exclude_anna() -> T {
-    T::IgnoranceAnnouncementElim {
-        conditional: Box::new(conditional()),
-        announcement: Box::new(leaf(1, CueSelector::IgnoranceAbout(theft(ANNA)))),
+fn who_asked(announcement: T) -> T {
+    T::WhoIgnoranceResolve {
+        options: Box::new(options()),
+        witness: GUARD,
+        announcement: Box::new(announcement),
     }
+}
+fn who_question() -> T {
+    leaf(2, CueSelector::IgnoranceAbout(theft(None)))
 }
 #[test]
 fn two_witnesses_identify_the_thief_by_a_morning_question_about_yesterday() {
-    // The first guard saw coat and stature only. The other guard would have
-    // recognized Anna, but cannot tell Boris from a third face. "Who took the bag?"
+    // The first guard saw build only. The other guard would have recognized Anna,
+    // but cannot tell Boris from a third face. "Who took the bag?"
     let log = [
+        roll_call(),
         theft_scene(),
         asks("кто взял суму́", IntonationContour::Ik1Declarative),
     ];
     let e = endowment();
-    let options = leaf(0, CueSelector::PossibleActors);
-    let disjunction = check_proof(&log, &e, &options).unwrap();
+    let disjunction = check_proof(&log, &e, &options()).unwrap();
     assert_eq!(
         disjunction.conclusion,
-        F::Or(Box::new(theft(ANNA)), Box::new(theft(BORIS)))
+        F::Or(Box::new(theft(Some(ANNA))), Box::new(theft(Some(BORIS))))
     );
     let possible = check_proof(
         &log,
         &e,
         &T::CoPresentWitnessing {
-            scene: PerceptSeq(0),
+            scene: SCENE,
             witness: GUARD,
-            event: Box::new(options.clone()),
+            event: Box::new(options()),
         },
     )
     .unwrap();
     assert_eq!(
         possible.conclusion,
         F::And(
-            Box::new(F::CouldKnow(GUARD, Box::new(theft(ANNA)))),
-            Box::new(F::CouldKnow(GUARD, Box::new(theft(BORIS))))
+            Box::new(F::CouldKnow(GUARD, Box::new(theft(Some(ANNA))))),
+            Box::new(F::CouldKnow(GUARD, Box::new(theft(Some(BORIS)))))
         )
     );
-    let proof = T::ExcludeAlternative(Box::new(options), Box::new(exclude_anna()));
+    let proof = who_asked(who_question());
     let j = check_proof(&log, &e, &proof).unwrap();
-    assert_eq!(j.conclusion, theft(BORIS));
+    assert_eq!(j.conclusion, theft(Some(BORIS)));
     assert!(j.assumptions.contains(&TrustAssumption::Trust(GUARD)));
     assert!(j.assumptions.contains(&TrustAssumption::QuestionTopic(
-        PerceptSeq(1),
-        PerceptSeq(0)
+        PerceptSeq(2),
+        SCENE
     )));
     assert_eq!(
-        check_proof(&log, &e, &T::Hypothesis(theft(ANNA))),
+        check_proof(&log, &e, &T::Hypothesis(theft(Some(ANNA)))),
         Err(ProofError::OpenHypothesis)
     );
-    let mut e_no_view = e;
+    let mut e_no_view = e.clone();
     e_no_view
         .rooms
         .get_mut(ROOM)
@@ -350,6 +350,133 @@ fn two_witnesses_identify_the_thief_by_a_morning_question_about_yesterday() {
         .witness_recognition
         .clear();
     assert!(check_proof(&log, &e_no_view, &proof).is_err());
+    // A witness who knows both faces and still asks removes both: the premises
+    // are inconsistent, and the checker says so instead of picking a name.
+    let mut e_both = e.clone();
+    e_both
+        .rooms
+        .get_mut(ROOM)
+        .unwrap()
+        .witness_recognition
+        .insert(GUARD, [ANNA, BORIS].into());
+    assert_eq!(
+        check_proof(&log, &e_both, &proof),
+        Err(ProofError::InconsistentAssumptions)
+    );
+}
+#[test]
+fn a_figure_is_named_only_from_a_counted_and_closed_room() {
+    let e = endowment();
+    let question = asks("кто взял суму́", IntonationContour::Ik1Declarative);
+    // Nobody was counted beforehand: a coat in the dusk names no one.
+    let unwatched = T::FigureAmong {
+        occupants: Box::new(leaf(0, CueSelector::Occupants)),
+        watches: vec![watch("door", 0, 1)],
+        scene: SCENE,
+    };
+    let log = [roll_call(), theft_scene(), question.clone()];
+    assert_eq!(
+        check_proof(&log, &e, &unwatched),
+        Err(ProofError::UnmonitoredIntervalOrPortal)
+    );
+    // Somebody came in after the count.
+    let mut entered = theft_scene();
+    if let PerceptObservation::Visual { objects, .. } = &mut entered.observation {
+        objects[2].inscription_text = Some("1/0");
+    }
+    let log = [roll_call(), entered, question.clone()];
+    assert_eq!(
+        check_proof(&log, &e, &options()),
+        Err(ProofError::UnmonitoredIntervalOrPortal)
+    );
+    // Too dark to see that anything was done at all.
+    let mut dark = theft_scene();
+    dark.place_cue.light_level = 0.1;
+    let log = [roll_call(), dark, question];
+    assert_eq!(
+        check_proof(&log, &e, &leaf(1, CueSelector::Action)),
+        Err(ProofError::CueUnavailable)
+    );
+    assert!(check_proof(&log, &e, &options()).is_err());
+}
+#[test]
+fn ignorance_about_one_event_says_nothing_about_another() {
+    // The guard can say whether Fyodor took the bag; that cannot remove Boris
+    // from the room where the chest was opened.
+    const FYODOR: &str = "Фёдор";
+    let mut e = endowment();
+    e.acquaintances.push(AcquaintancePrior {
+        name: FYODOR,
+        typical_coat: "тулуп",
+        stature: "средний",
+        voice_register: PitchRegister::Baritone,
+    });
+    e.rooms
+        .get_mut(ROOM)
+        .unwrap()
+        .witness_recognition
+        .insert(GUARD, [ANNA, FYODOR].into());
+    let log = [
+        roll_call(),
+        theft_scene(),
+        asks("Фёдор взял суму́", IntonationContour::Ik3PolarQuestion),
+    ];
+    let would_know = |h: F, about: F| T::ImpliesIntro {
+        hypothesis: h,
+        body: Box::new(T::CoPresentWitnessing {
+            scene: SCENE,
+            witness: GUARD,
+            event: Box::new(T::Hypothesis(about)),
+        }),
+    };
+    let asked = leaf(2, CueSelector::IgnoranceAbout(theft(Some(FYODOR))));
+    let sound = T::IgnoranceAnnouncementElim {
+        conditional: Box::new(would_know(theft(Some(FYODOR)), theft(Some(FYODOR)))),
+        announcement: Box::new(asked.clone()),
+    };
+    assert_eq!(
+        check_proof(&log, &e, &sound).unwrap().conclusion,
+        F::Not(Box::new(theft(Some(FYODOR))))
+    );
+    let chest = F::Did(Some(BORIS), Pred::Open, BOX, Aspect::Perfective, window());
+    // The hypothesis about the chest is never used by the body.
+    let unrelated = T::IgnoranceAnnouncementElim {
+        conditional: Box::new(T::ImpliesIntro {
+            hypothesis: chest.clone(),
+            body: Box::new(T::CoPresentWitnessing {
+                scene: SCENE,
+                witness: GUARD,
+                event: Box::new(leaf(1, CueSelector::Action)),
+            }),
+        }),
+        announcement: Box::new(asked.clone()),
+    };
+    assert_eq!(
+        check_proof(&log, &e, &unrelated),
+        Err(ProofError::VacuousHypothesis)
+    );
+    // Using it idly inside a conjunction does not make it the thing she would know.
+    let smuggled = T::IgnoranceAnnouncementElim {
+        conditional: Box::new(T::ImpliesIntro {
+            hypothesis: chest.clone(),
+            body: Box::new(T::AndRight(Box::new(T::AndIntro(
+                Box::new(T::Hypothesis(chest.clone())),
+                Box::new(T::ImpliesIntro {
+                    hypothesis: theft(Some(FYODOR)),
+                    body: Box::new(T::CoPresentWitnessing {
+                        scene: SCENE,
+                        witness: GUARD,
+                        event: Box::new(T::Hypothesis(theft(Some(FYODOR)))),
+                    }),
+                }),
+            )))),
+        }),
+        announcement: Box::new(asked),
+    };
+    assert_eq!(
+        check_proof(&log, &e, &smuggled),
+        Err(ProofError::MismatchedPremise)
+    );
 }
 #[test]
 fn assertion_and_question_about_another_object_do_not_eliminate() {
@@ -357,9 +484,9 @@ fn assertion_and_question_about_another_object_do_not_eliminate() {
         ("кто откры́л сунду́к", IntonationContour::Ik1Declarative),
         ("Фёдор взял суму́", IntonationContour::Ik1Declarative),
     ] {
-        let log = [theft_scene(), asks(text, contour)];
+        let log = [roll_call(), theft_scene(), asks(text, contour)];
         assert_eq!(
-            check_proof(&log, &endowment(), &exclude_anna()),
+            check_proof(&log, &endowment(), &who_asked(who_question())),
             Err(ProofError::WrongAnnouncement)
         );
     }
@@ -404,19 +531,9 @@ fn an_impersonal_derivation_cannot_authorize_extra_claim_slots() {
 
 #[test]
 fn an_explicit_ignorance_reply_uses_the_adjacent_question_and_its_own_speaker() {
-    let mut q = asks("кто взял суму́", IntonationContour::Ik2WhOrEmphasis);
-    if let PerceptObservation::Speech {
-        co_visible_actor, ..
-    } = &mut q.observation
-    {
-        *co_visible_actor = Some(VisualActorCue {
-            speaking_now: true,
-            ..person(BORIS)
-        });
-    }
+    let q = says(2, BORIS, "кто взял суму́", IntonationContour::Ik2WhOrEmphasis);
     let reply = |text| {
-        let mut p = asks(text, IntonationContour::Ik1Declarative);
-        p.seq = PerceptSeq(2);
+        let mut p = says(3, GUARD, text, IntonationContour::Ik1Declarative);
         if let PerceptObservation::Speech { lattice, .. } = &mut p.observation {
             *lattice = synthesize_russian_lattice(
                 text,
@@ -431,19 +548,16 @@ fn an_explicit_ignorance_reply_uses_the_adjacent_question_and_its_own_speaker() 
         }
         p
     };
-    let proof = T::IgnoranceAnnouncementElim {
-        conditional: Box::new(conditional()),
-        announcement: Box::new(T::BindIgnoranceReply {
-            question: Box::new(leaf(1, CueSelector::IgnoranceAbout(theft(ANNA)))),
-            reply: Box::new(leaf(2, CueSelector::IgnoranceWords)),
-        }),
-    };
-    let mut log = vec![theft_scene(), q, reply("я ещё не зна́ю, кто")];
+    let proof = who_asked(T::BindIgnoranceReply {
+        question: Box::new(who_question()),
+        reply: Box::new(leaf(3, CueSelector::IgnoranceWords)),
+    });
+    let mut log = vec![roll_call(), theft_scene(), q, reply("я ещё не зна́ю, кто")];
     let j = check_proof(&log, &endowment(), &proof).unwrap();
-    assert_eq!(j.conclusion, F::Not(Box::new(theft(ANNA))));
+    assert_eq!(j.conclusion, theft(Some(BORIS)));
     assert!(j.assumptions.contains(&TrustAssumption::Trust(GUARD)));
     assert!(!j.assumptions.contains(&TrustAssumption::Trust(BORIS)));
-    log[2] = reply("погляди́м");
+    log[3] = reply("погляди́м");
     assert_eq!(
         check_proof(&log, &endowment(), &proof),
         Err(ProofError::WrongAnnouncement)
@@ -491,15 +605,40 @@ fn a_midpoint_alibi_applies_only_to_a_localized_event() {
     assert_eq!(
         result.conclusion,
         F::Implies(
-            Box::new(alibi),
+            Box::new(alibi.clone()),
             Box::new(F::Did(
                 Some(ANNA),
                 Pred::Open,
                 BOX,
                 Aspect::Perfective,
-                window()
+                TimeSpan::at(PerceptSeq(2))
             ))
         )
+    );
+    // Seen plainly to be Boris: no amount of exclusion renames him Anna.
+    if let PerceptObservation::Visual { actors, .. } = &mut log[2].observation {
+        actors[0] = person(BORIS);
+    }
+    let mut named = exclusion(full_watch(), vec![T::Hypothesis(alibi.clone())]);
+    if let T::SoundRoomExclusion {
+        localized_event, ..
+    } = &mut named
+    {
+        *localized_event = Some(Box::new(leaf(2, CueSelector::Action)));
+    }
+    assert_eq!(
+        check_proof(&log, &endowment(), &conditional(named)),
+        Err(ProofError::MismatchedPremise)
+    );
+}
+
+#[test]
+fn a_register_seen_to_run_backwards_is_not_a_watch() {
+    let mut log = room_log();
+    log[2] = frame(2, "9/4", "2/1");
+    assert_eq!(
+        check_proof(&log, &endowment(), &watch("door", 0, 4)),
+        Err(ProofError::UnmonitoredIntervalOrPortal)
     );
 }
 
