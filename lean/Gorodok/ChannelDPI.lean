@@ -54,142 +54,213 @@ def Depth.relay (d : Depth) (identified : Bool) : Depth :=
   | .anonymousReport => .anonymousReport
   | _ => if identified then .namedReport else .anonymousReport
 
-structure Reading where
-  fact : Fact
+structure Reading (PropSym : Type) where
+  fact : PropSym
   depth : Depth
   deriving DecidableEq, Repr
 
-inductive ParsedClaim where
-  | unresolved | assertion (q : Reading)
+inductive ParsedClaim (PropSym : Type) where
+  | unresolved | assertion (q : Reading PropSym)
   deriving DecidableEq, Repr
 
-structure Claim where
-  intended : Reading
+structure Claim (PropSym : Type) where
+  intended : Reading PropSym
   strength : Rat
   nonneg : 0 ≤ strength
   bounded : strength ≤ 1
 
-inductive Waveform where
-  | silence | firstStress | lastStress
-  deriving DecidableEq
-inductive Lattice where
-  | noise | clear | ambiguous
-  deriving DecidableEq
+structure Channel (PropSym Wave Lat : Type) where
+  silence : Wave
+  Realize : RowStochastic (Claim PropSym) Wave
+  AcousticZipa : RowStochastic Wave Lat
+  Parse : RowStochastic Lat (ParsedClaim PropSym)
 
-structure Channel where
-  Realize : RowStochastic Claim Waveform
-  AcousticZipa : RowStochastic Waveform Lattice
-  Parse : RowStochastic Lattice ParsedClaim
+def Channel.receive (c : Channel P W L) := Dist.comp c.Realize c.AcousticZipa
+def Channel.speech (c : Channel P W L) := Dist.comp c.receive c.Parse
 
-def Channel.receive (c : Channel) := Dist.comp c.Realize c.AcousticZipa
-def Channel.speech (c : Channel) := Dist.comp c.receive c.Parse
+/-- Enumerate all consequences of ONE fact. The town alphabet itself may be infinite.
+    Membership is the entailment relation, so a checker cannot omit a semantic
+    consequence from a separate candidate list. -/
+structure Weakening (PropSym : Type) where
+  consequences : PropSym → List PropSym
+  refl : ∀ p, p ∈ consequences p
+  trans : ∀ {p q r}, q ∈ consequences p → r ∈ consequences q → r ∈ consequences p
 
-def parsedMass (c : Channel) (l : Lattice) (q : Reading) := (c.Parse l).mass (.assertion q)
+def Reading.Entails (r : Reading P) (sem : Weakening P) (q : Reading P) : Prop :=
+  q.fact ∈ sem.consequences r.fact ∧ r.depth.rank ≤ q.depth.rank
 
-/-- Largest single false assertion under the same receiver's silence control.
-    The inclusive decision boundary is a policy choice. -/
-def tauHear (c : Channel) : Rat :=
-  let noise := (Dist.comp c.AcousticZipa c.Parse) .silence
-  noise.support.foldr (fun p acc => match p with
-    | .unresolved => acc
-    | .assertion _ => max (noise.mass p) acc) 0
+instance [DecidableEq P] (r : Reading P) (sem : Weakening P) (q : Reading P) :
+    Decidable (r.Entails sem q) := inferInstanceAs (Decidable (_ ∧ _))
 
-def citable (c : Channel) (l : Lattice) (q : Reading) : Bool :=
-  decide (.assertion q ∈ (c.Parse l).support) && decide (tauHear c ≤ parsedMass c l q)
+private def contributions [DecidableEq P] (sem : Weakening P) (q : Reading P) :
+    ParsedClaim P → Rat
+  | .unresolved => 0
+  | .assertion r => if r.Entails sem q then 1 else 0
 
-abbrev Book := Fact → Depth → Rat
+/-- Integrate an indicator once per parse outcome, independently of how many
+    logical derivations establish entailment. Unresolved paths contribute zero. -/
+def entailedMass [DecidableEq P] (sem : Weakening P) (row : Dist (ParsedClaim P))
+    (q : Reading P) : Rat := row.expect (contributions sem q)
 
-def Warrant (book : Book) (q : Reading) (amount : Rat) : Prop :=
-  amount ≤ book q.fact q.depth
+theorem entailedMass_nonneg [DecidableEq P] (sem : Weakening P)
+    (row : Dist (ParsedClaim P)) (q : Reading P) : 0 ≤ entailedMass sem row q := by
+  apply Dist.expect_nonneg
+  intro x
+  cases x with
+  | unresolved => exact Rat.le_refl
+  | assertion r => simp only [contributions]; split <;> decide
 
-instance (b : Book) (q : Reading) (x : Rat) : Decidable (Warrant b q x) :=
+theorem entailedMass_mono [DecidableEq P] (sem : Weakening P) (row : Dist (ParsedClaim P))
+    {a b : Reading P} (hab : a.Entails sem b) : entailedMass sem row a ≤ entailedMass sem row b := by
+  apply Dist.expect_mono
+  intro x
+  cases x with
+  | unresolved => exact Rat.le_refl
+  | assertion r =>
+    have trans (h : r.Entails sem a) : r.Entails sem b :=
+      ⟨sem.trans h.1 hab.1, Nat.le_trans h.2 hab.2⟩
+    simp only [contributions]
+    by_cases ha : r.Entails sem a
+    · simp [ha, trans ha]
+    · simp [ha]; split <;> decide
+
+private def depths : List Depth := [.direct, .namedReport, .anonymousReport, .dubitative]
+
+private def targetsOf (sem : Weakening P) : ParsedClaim P → List (Reading P)
+  | .unresolved => []
+  | .assertion r => (sem.consequences r.fact).flatMap fun f =>
+      (depths.filter (fun d => r.depth.rank ≤ d.rank)).map (fun d => ⟨f, d⟩)
+
+def targets [DecidableEq P] (sem : Weakening P) (row : Dist (ParsedClaim P)) :=
+  (row.support.flatMap (targetsOf sem)).eraseDups
+
+/-- Coverage follows from numerical mass, even for a target absent from parse support. -/
+theorem mem_targets_of_positive [DecidableEq P] (sem : Weakening P)
+    (row : Dist (ParsedClaim P)) (q : Reading P) (pos : 0 < entailedMass sem row q) :
+    q ∈ targets sem row := by
+  apply Classical.byContradiction
+  intro absent
+  have upper : row.expect (contributions sem q) ≤ row.expect (fun _ => 0) := by
+    apply Dist.expect_mono_on
+    intro x hx
+    cases x with
+    | unresolved => exact Rat.le_refl
+    | assertion r =>
+      simp only [contributions]
+      split
+      · rename_i hit
+        apply False.elim ∘ absent
+        apply List.mem_eraseDups.mpr
+        apply List.mem_flatMap.mpr ⟨.assertion r, hx, ?_⟩
+        apply List.mem_flatMap.mpr ⟨q.fact, hit.1, ?_⟩
+        apply List.mem_map.mpr ⟨q.depth, ?_, rfl⟩
+        have hd : q.depth ∈ depths := by cases q.depth <;> decide
+        simp [List.mem_filter, hd, hit.2]
+      · exact Rat.le_refl
+  rw [Dist.expect_const] at upper
+  exact (Rat.lt_iff_le_and_not_ge.mp pos).2 upper
+
+/-- Calibrate silence against the same pooled events and depth policy used in speech. -/
+def tauHear [DecidableEq P] (sem : Weakening P) (c : Channel P W L) : Rat :=
+  let noise := (Dist.comp c.AcousticZipa c.Parse) c.silence
+  (targets sem noise).foldr (fun q acc => max (entailedMass sem noise q) acc) 0
+
+private def reaches (threshold mass : Rat) : Bool := decide (0 < mass ∧ threshold ≤ mass)
+
+def citable [DecidableEq P] (sem : Weakening P) (c : Channel P W L) (l : L) (q : Reading P) :=
+  reaches (tauHear sem c) (entailedMass sem (c.Parse l) q)
+
+abbrev Book (PropSym : Type) := PropSym → Depth → Rat
+
+def Warrant (book : Book P) (q : Reading P) (amount : Rat) : Prop := amount ≤ book q.fact q.depth
+
+instance (b : Book P) (q : Reading P) (x : Rat) : Decidable (Warrant b q x) :=
   inferInstanceAs (Decidable (x ≤ b q.fact q.depth))
 
-/-- Include every lattice the receiver can actually get, including rare clear ones. -/
-def auditAllCitable (c : Channel) (speaker : Book) (u : Claim) : Bool :=
-  (c.receive u).support.all fun l => (c.Parse l).support.all fun
-    | .unresolved => true
-    | .assertion q => !citable c l q || decide (Warrant speaker q u.strength)
+def auditAllCitable [DecidableEq P] (sem : Weakening P) (c : Channel P W L) (s : Book P)
+    (u : Claim P) : Bool :=
+  let threshold := tauHear sem c
+  (c.receive u).support.all fun l =>
+    let row := c.Parse l
+    (targets sem row).all fun q =>
+      !reaches threshold (entailedMass sem row q) || decide (Warrant s q u.strength)
 
-theorem auditAllCitable_iff (c : Channel) (s : Book) (u : Claim) :
-    auditAllCitable c s u = true ↔
-    ∀ l ∈ (c.receive u).support, ∀ q, citable c l q = true → Warrant s q u.strength := by
-  simp only [auditAllCitable, List.all_eq_true]
+theorem auditAllCitable_iff [DecidableEq P] (sem : Weakening P) (c : Channel P W L)
+    (s : Book P) (u : Claim P) :
+    auditAllCitable sem c s u = true ↔
+    ∀ l ∈ (c.receive u).support, ∀ q, citable sem c l q = true → Warrant s q u.strength := by
+  change ((c.receive u).support.all fun l => (targets sem (c.Parse l)).all fun q =>
+    !citable sem c l q || decide (Warrant s q u.strength)) = true ↔ _
+  simp only [List.all_eq_true]
   constructor
   · intro h l hl q hc
-    have hm : ParsedClaim.assertion q ∈ (c.Parse l).support := by
-      simpa [citable] using (Bool.and_eq_true_iff.mp hc).1
-    simpa [hc] using h l hl (.assertion q) hm
-  · intro h l hl p _
-    cases p with
-    | unresolved => rfl
-    | assertion q => cases hc : citable c l q <;> simp [hc, h l hl]
+    have pos := (of_decide_eq_true hc).1
+    simpa [hc] using h l hl q (mem_targets_of_positive sem _ q pos)
+  · intro h l hl q _
+    cases hc : citable sem c l q <;> simp [hc, h l hl]
 
-structure Hop where
-  channel : Channel
-  utterance : Claim
+structure Hop (Resident P W L : Type) where
+  channel : Channel P W L
+  utterance : Claim P
   listener : Resident
   identified : Bool
-  lattice : Lattice
-  reading : Reading
+  lattice : L
+  reading : Reading P
 
-/-- One citable ticket. Pooling two tickets takes their strongest individual
-    bound; dependent reports never count as independent evidence. -/
-inductive Evidence where
-  | seen (owner : Resident) (percept : Percept)
-  | hear (sender : Evidence) (hop : Hop) (lieReceipt : Option Nat)
-  | pool (left right : Evidence)
+inductive Evidence (Resident P W L : Type) where
+  | seen (owner : Resident) (facts : List P)
+  | hear (sender : Evidence Resident P W L) (hop : Hop Resident P W L) (lieReceipt : Option Nat)
+  | pool (left right : Evidence Resident P W L)
 
-def Evidence.owner : Evidence → Resident
+def Evidence.owner : Evidence R P W L → R
   | .seen r _ => r
   | .hear _ h _ => h.listener
   | .pool a _ => a.owner
 
-def directBook (p : Percept) : Book := fun f _ => if f ∈ seenFacts p then 1 else 0
+def directBook [DecidableEq P] (sem : Weakening P) (facts : List P) : Book P := fun f _ =>
+  if facts.any (fun p => (sem.consequences p).contains f) then 1 else 0
 
-def poolBook (a b : Book) : Book := fun f d => max (a f d) (b f d)
+def poolBook (a b : Book P) : Book P := fun f d => max (a f d) (b f d)
 
-def Hop.credit (h : Hop) (amount : Rat) : Book := fun f d =>
-  if f = h.reading.fact ∧ (h.reading.depth.relay h.identified).rank ≤ d.rank ∧
-      citable h.channel h.lattice h.reading then amount * parsedMass h.channel h.lattice h.reading
+def Hop.credit [DecidableEq P] (h : Hop R P W L) (sem : Weakening P) (amount : Rat) : Book P := fun f d =>
+  if f ∈ sem.consequences h.reading.fact ∧ (h.reading.depth.relay h.identified).rank ≤ d.rank ∧
+      citable sem h.channel h.lattice h.reading then amount * entailedMass sem (h.channel.Parse h.lattice) h.reading
   else 0
 
-/-- The receiver has access to the advertised strength and its own parse mass. -/
-def Evidence.licensed : Evidence → Book
-  | .seen _ x => directBook x
-  | .hear _ h _ => h.credit h.utterance.strength
-  | .pool a b => poolBook a.licensed b.licensed
+def Evidence.licensed [DecidableEq P] (sem : Weakening P) : Evidence R P W L → Book P
+  | .seen _ fs => directBook sem fs
+  | .hear _ h _ => h.credit sem h.utterance.strength
+  | .pool a b => poolBook (a.licensed sem) (b.licensed sem)
 
-/-- Physical support transported at each citation by its parse kernel. The
-    calibration uses the original percept; a sender's declared strength is ignored. -/
-def Evidence.physical : Evidence → Book
-  | .seen _ x => directBook x
-  | .hear s h _ => h.credit (s.physical h.reading.fact h.reading.depth)
-  | .pool a b => poolBook a.physical b.physical
+def Evidence.physical [DecidableEq P] (sem : Weakening P) : Evidence R P W L → Book P
+  | .seen _ fs => directBook sem fs
+  | .hear s h _ => h.credit sem (s.physical sem h.reading.fact h.reading.depth)
+  | .pool a b => poolBook (a.physical sem) (b.physical sem)
 
-abbrev Gate := Channel → Book → Claim → Bool
+abbrev Gate (P W L : Type) := Channel P W L → Book P → Claim P → Bool
 
-/-- The log is part of this utterance's causal record. Only its speaker can
-    receive the blame. Pooling requires both receipts to belong to the same resident. -/
-def Admitted (gate : Gate) : Evidence → Prop
+def Admitted [DecidableEq P] (sem : Weakening P) (gate : Gate P W L) : Evidence R P W L → Prop
   | .seen .. => True
-  | .hear s h receipt => Admitted gate s ∧ h.lattice ∈ (h.channel.receive h.utterance).support ∧
-      (receipt.isSome = true ∨ gate h.channel s.licensed h.utterance = true)
-  | .pool a b => a.owner = b.owner ∧ Admitted gate a ∧ Admitted gate b
+  | .hear s h receipt => Admitted sem gate s ∧ h.lattice ∈ (h.channel.receive h.utterance).support ∧
+      (receipt.isSome = true ∨ gate h.channel (s.licensed sem) h.utterance = true)
+  | .pool a b => a.owner = b.owner ∧ Admitted sem gate a ∧ Admitted sem gate b
 
-structure LoggedLie where
+structure LoggedLie (Resident : Type) where
   speaker : Resident
   receipt : Nat
   deriving DecidableEq, Repr
 
-def Evidence.auditLog : Evidence → List LoggedLie
+def Evidence.auditLog : Evidence R P W L → List (LoggedLie R)
   | .seen .. => []
   | .hear s _ none => s.auditLog
   | .hear s _ (some id) => ⟨s.owner, id⟩ :: s.auditLog
   | .pool a b => a.auditLog ++ b.auditLog
 
-theorem honest_chain_non_escalation (e : Evidence) (ok : Admitted auditAllCitable e)
-    (honest : e.auditLog = []) (p : Fact) (d : Depth) : e.licensed p d ≤ e.physical p d := by
+variable [DecidableEq P] (sem : Weakening P)
+
+theorem honest_chain_non_escalation (e : Evidence R P W L)
+    (ok : Admitted sem (auditAllCitable sem) e) (honest : e.auditLog = []) (p : P) (d : Depth) :
+    e.licensed sem p d ≤ e.physical sem p d := by
   induction e generalizing p d with
   | seen => exact Rat.le_refl
   | pool a b ha hb =>
@@ -210,45 +281,39 @@ theorem honest_chain_non_escalation (e : Evidence) (ok : Admitted auditAllCitabl
       · rename_i hit
         have backing := (auditAllCitable_iff ..).mp gate h.lattice hl h.reading hit.2.2
         exact Rat.mul_le_mul_of_nonneg_right (Rat.le_trans backing (ih sok honest _ _))
-          (Dist.mass_nonneg ..)
+          (entailedMass_nonneg ..)
       · exact Rat.le_refl
 
-theorem lie_isolated_to_commitment (e : Evidence) (ok : Admitted auditAllCitable e)
-    (p : Fact) (d : Depth) (excess : e.physical p d < e.licensed p d) :
-    ∃ receipt : LoggedLie, receipt ∈ e.auditLog := by
+theorem lie_isolated_to_commitment (e : Evidence R P W L) (ok : Admitted sem (auditAllCitable sem) e)
+    (p : P) (d : Depth) (excess : e.physical sem p d < e.licensed sem p d) :
+    ∃ receipt : LoggedLie R, receipt ∈ e.auditLog := by
   cases h : e.auditLog with
   | nil => exact False.elim ((Rat.lt_iff_le_and_not_ge.mp excess).2
-      (honest_chain_non_escalation e ok h p d))
+      (honest_chain_non_escalation sem e ok h p d))
   | cons x xs => exact ⟨x, by simp⟩
 
-/-- Unconditional bound for the actual Markov experiment. Each citing listener
-    can choose a reading after seeing its lattice. The scheduler can choose the next
-    claim from the speaker's local book. Dropped utterances produce empty evidence. -/
-structure Send where
-  channel : Channel
-  propose : Book → Claim
+structure Send (Resident P W L : Type) where
+  channel : Channel P W L
+  propose : Book P → Claim P
   listener : Resident
   identified : Bool
-  cite : Lattice → Reading
+  cite : L → Reading P
 
-def send (s : Send) (e : Evidence) : Dist Evidence :=
-  let u := s.propose e.licensed
-  if auditAllCitable s.channel e.licensed u then
+def send (s : Send R P W L) (e : Evidence R P W L) : Dist (Evidence R P W L) :=
+  let u := s.propose (e.licensed sem)
+  if auditAllCitable sem s.channel (e.licensed sem) u then
     (s.channel.receive u).map fun l =>
       .hear e ⟨s.channel, u, s.listener, s.identified, l, s.cite l⟩ none
-  else .pure (.seen s.listener none)
+  else .pure (.seen s.listener [])
 
-def replay : List Send → RowStochastic Evidence Evidence
+def replay : List (Send R P W L) → RowStochastic (Evidence R P W L) (Evidence R P W L)
   | [], e => .pure e
-  | s :: ss, e => (send s e).bind (replay ss)
+  | s :: ss, e => (send sem s e).bind (replay ss)
 
-def experiment (r : Resident) (steps : List Send) : RowStochastic WorldState Evidence :=
-  Dist.comp (observeKernel r) (fun x => replay steps (.seen r x))
+def Clean (e : Evidence R P W L) := Admitted sem (auditAllCitable sem) e ∧ e.auditLog = []
 
-def Clean (e : Evidence) := Admitted auditAllCitable e ∧ e.auditLog = []
-
-theorem send_clean (s : Send) (e : Evidence) (he : Clean e) :
-    ∀ t ∈ (send s e).support, Clean t := by
+theorem send_clean (s : Send R P W L) (e : Evidence R P W L) (he : Clean sem e) :
+    ∀ t ∈ (send sem s e).support, Clean sem t := by
   unfold send
   dsimp only
   split
@@ -260,39 +325,41 @@ theorem send_clean (s : Send) (e : Evidence) (he : Clean e) :
     exact ⟨⟨he.1, hl, Or.inr gate⟩, he.2⟩
   · simp [Dist.support, Clean, Admitted, Evidence.auditLog]
 
-theorem replay_clean (steps : List Send) (e : Evidence) (he : Clean e) :
-    ∀ t ∈ (replay steps e).support, Clean t := by
+theorem replay_clean (steps : List (Send R P W L)) (e : Evidence R P W L) (he : Clean sem e) :
+    ∀ t ∈ (replay sem steps e).support, Clean sem t := by
   induction steps generalizing e with
   | nil => simpa [replay, Dist.support] using he
   | cons s ss ih =>
     intro t ht
     obtain ⟨m, hm, ht⟩ := (Dist.bind_support ..).mp ht
-    exact ih m (send_clean s e he m hm) t ht
+    exact ih m (send_clean sem s e he m hm) t ht
 
-theorem composed_warrant_bound (r : Resident) (w : WorldState) (steps : List Send)
-    (p : Fact) (d : Depth) :
-    (experiment r steps w).expect (fun t => t.licensed p d) ≤
-    (experiment r steps w).expect (fun t => t.physical p d) := by
+variable (s : SensoryProjection R World Stimulus Percept) (facts : Percept → List P)
+
+def experiment (r : R) (steps : List (Send R P W L)) : RowStochastic World (Evidence R P W L) :=
+  Dist.comp (observeKernel s r) (fun x => replay sem steps (.seen r (facts x)))
+
+theorem composed_warrant_bound (r : R) (w : World) (steps : List (Send R P W L)) (p : P) (d : Depth) :
+    (experiment sem s facts r steps w).expect (fun t => t.licensed sem p d) ≤
+    (experiment sem s facts r steps w).expect (fun t => t.physical sem p d) := by
   apply Dist.expect_mono_on
   intro t ht
   obtain ⟨x, _, ht⟩ := (Dist.bind_support ..).mp ht
-  have clean := replay_clean steps (.seen r x) ⟨trivial, rfl⟩ t ht
-  exact honest_chain_non_escalation t clean.1 clean.2 p d
+  have clean := replay_clean sem steps (.seen r (facts x)) ⟨trivial, rfl⟩ t ht
+  exact honest_chain_non_escalation sem t clean.1 clean.2 p d
 
-theorem physical_channel_lr (r : Resident) (a b : WorldState) (ratio : Rat)
-    (h : Dist.LRBound (observeKernel r a) (observeKernel r b) ratio) (steps : List Send) :
-    Dist.LRBound (experiment r steps a) (experiment r steps b) ratio :=
+theorem physical_channel_lr (r : R) (a b : World) (ratio : Rat)
+    (h : Dist.LRBound (observeKernel s r a) (observeKernel s r b) ratio) (steps : List (Send R P W L)) :
+    Dist.LRBound (experiment sem s facts r steps a) (experiment sem s facts r steps b) ratio :=
   Dist.postprocess_lr h _
 
-/-- Entrywise likelihood-ratio DPI for any final listener decision. The two
-    input hypotheses may be mixtures of worlds with correlated hidden facets. -/
-theorem listener_decision_dpi (r : Resident) (a b : Dist WorldState) (steps : List Send)
+theorem listener_decision_dpi [DecidableEq Percept] (r : R) (a b : Dist World) (steps : List (Send R P W L))
     (ratio : Rat)
-    (input : ∀ x, (a.bind (observeKernel r)).mass x ≤ ratio * (b.bind (observeKernel r)).mass x)
-    (decision : Evidence → Bool) :
-    (a.bind (experiment r steps)).expect (fun e => if decision e then 1 else 0) ≤
-    ratio * (b.bind (experiment r steps)).expect (fun e => if decision e then 1 else 0) := by
-  let k (x : Percept) := replay steps (.seen r x)
+    (input : ∀ x, (a.bind (observeKernel s r)).mass x ≤ ratio * (b.bind (observeKernel s r)).mass x)
+    (decision : Evidence R P W L → Bool) :
+    (a.bind (experiment sem s facts r steps)).expect (fun e => if decision e then 1 else 0) ≤
+    ratio * (b.bind (experiment sem s facts r steps)).expect (fun e => if decision e then 1 else 0) := by
+  let k (x : Percept) := replay sem steps (.seen r (facts x))
   have physicalLR := Dist.lr_of_atoms _ _ ratio input
   have transported := Dist.postprocess_lr physicalLR k
   have result := transported (fun e => if decision e then 1 else 0)
