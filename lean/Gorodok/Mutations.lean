@@ -305,6 +305,12 @@ example : Admitted semantics (auditAllCitable semantics) keyReceipt ∧
   simp only [keyReceipt, Admitted]
   decide +kernel
 
+-- At the town's cut of one half the pooled weakening is no longer citable,
+-- and the two gates agree on this row.
+private def majorityChannel : Channel Frame (Array Int16) Bool := {channel with cut := 1/2}
+#guard tauHear semantics majorityChannel == 1/2
+#guard auditAllCitable semantics majorityChannel (speaker.licensed semantics) message
+
 -- Pool spurious silence readings under the same weakening policy as speech.
 private def pooledSilence : Channel Frame (Array Int16) Bool := {channel with
   Parse := fun l => if l then speechRow else

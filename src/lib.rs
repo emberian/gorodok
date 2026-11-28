@@ -3,6 +3,8 @@
 
 pub mod audio;
 pub mod epistemic;
+pub mod hearing;
+pub mod weakening;
 pub mod hash;
 pub mod ledger;
 pub mod mind;

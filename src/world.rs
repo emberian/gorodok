@@ -788,16 +788,14 @@ impl World {
             };
             // Check the actual receiver distribution before committing any
             // ledger transition. Reuse this one draw when sealing the log.
-            if hearing.lattice.snr_db >= -6. {
-                EpistemicAuditor::audit_hearing(
-                    log,
-                    &memory,
-                    &self.lexicon,
-                    profile.dialect,
-                    proposal,
-                    &hearing.lattice,
-                )?;
-            }
+            EpistemicAuditor::audit_hearing(
+                log,
+                &memory,
+                &self.lexicon,
+                profile.dialect,
+                proposal,
+                &hearing.lattice,
+            )?;
             received.insert(rid, hearing);
         }
         Ok((auth, received))

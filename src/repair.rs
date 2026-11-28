@@ -284,7 +284,7 @@ impl Search<'_> {
                 .or_default() += h.posterior;
         }
         for (candidate, sources) in readings {
-            if sources.values().sum::<f32>() < TAU_HEAR {
+            if !crate::hearing::citable(sources.values().sum::<f32>(), lattice) {
                 continue;
             }
             if candidate.polarity != self.desired.polarity {
@@ -295,7 +295,7 @@ impl Search<'_> {
             }
             let mut names = std::collections::BTreeSet::new();
             for (source, mass) in sources {
-                if mass < TAU_HEAR {
+                if !crate::hearing::citable(mass, lattice) {
                     continue;
                 }
                 match source {

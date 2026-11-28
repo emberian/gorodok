@@ -8,6 +8,7 @@
 //! signature to leak zero bits of hidden world state.
 
 use crate::calculus::{check_deduced_claim, ProofTerm};
+use crate::hearing;
 use crate::percept::{
     InhabitantPercept, MentionId, ObservedSealCue, PerceptObservation, PerceptSeq, PrivateMemory,
     VisualTransitionKind,
@@ -18,10 +19,6 @@ use crate::russian::{
     synthesize_russian_lattice, ActionPredicate, ClaimProposition, DialectProfile, EpistemicStance,
     EvidentialSource, LexicalEntity, ParsedSpeechAct, QuestionKind, RussianLexicon, VerbalAspect,
 };
-
-/// Minimum unconditional posterior mass (`P(Assert(p) | lattice)`) required in a listener's
-/// speech percept to license honest hearsay repetition (`мол`, `говорят`, `якобы`).
-pub const TAU_HEAR: f32 = 0.28;
 
 /// Minimum acquaintance posterior required to vouch for an actor's identity at full grade;
 /// identifications in `[TAU_THIN_ID, TAU_CLEAR_ID)` remain honestly sayable as `ThinIdentification`.
@@ -34,7 +31,7 @@ pub const TAU_MOL_VOICE_ID: f32 = 0.52;
 pub enum EvidenceTerm {
     /// Direct sensory perception at `seq` in `log_prefix`.
     Eyewitness { seq: PerceptSeq },
-    /// Prior spoken assertion perceived at `seq` in `log_prefix` with posterior `>= TAU_HEAR`.
+    /// Prior spoken assertion perceived at `seq` in `log_prefix` and citable there (`hearing::citable`).
     Testified { seq: PerceptSeq },
     /// Closed deduction over percepts in `log_prefix`.
     Deduced(ProofTerm),
@@ -163,24 +160,27 @@ pub enum AuditRefusal {
     UnauthorizedClaimSmuggledInVerse,
 }
 
-/// The most general testimony a listener may repeat drops the object and
-/// weakens perfective to imperfective. Every member of that group contributes.
+/// A listener may cite any claim whose entailing readings together are heard.
+/// Every reading that can contribute to such a claim is the speaker's to answer for.
 fn contributes_to_testimony(
     h: &crate::russian::LatticeParseHypothesis,
     readings: &[crate::russian::LatticeParseHypothesis],
+    lattice: &PhonemeLattice,
 ) -> bool {
-    let ParsedSpeechAct::Assert { proposition: p, .. } = &h.act else {
-        return h.posterior >= TAU_HEAR;
-    };
-    readings
-        .iter()
-        .filter(|r| {
-            matches!(&r.act,ParsedSpeechAct::Assert{proposition:q,..}
-        if p.predicate==q.predicate && p.subject==q.subject && p.polarity==q.polarity)
-        })
-        .map(|r| r.posterior)
-        .sum::<f32>()
-        >= TAU_HEAR
+    hearing::citable(hearing::pooled_mass(h, readings), lattice)
+}
+
+/// The readings of a hearing that the speaker's gate had to license. Only
+/// these can teach a listener a name, an object or a facet.
+fn audited_readings(
+    lexicon: &RussianLexicon,
+    lattice: &PhonemeLattice,
+) -> Vec<crate::russian::LatticeParseHypothesis> {
+    let all = lexicon.parse_distribution(lattice, usize::MAX).hypotheses;
+    all.iter()
+        .filter(|h| contributes_to_testimony(h, &all, lattice))
+        .cloned()
+        .collect()
 }
 
 pub fn realize_symbolic(
@@ -218,14 +218,16 @@ pub fn realize_symbolic(
 
 fn check_recited_claims(
     emitted: &[crate::russian::LatticeParseHypothesis],
+    emitted_lattice: &PhonemeLattice,
     source: &[crate::russian::LatticeParseHypothesis],
+    source_lattice: &PhonemeLattice,
 ) -> Result<(), AuditRefusal> {
     for h in emitted {
         if matches!(h.act, ParsedSpeechAct::Assert { .. })
-            && contributes_to_testimony(h, emitted)
+            && contributes_to_testimony(h, emitted, emitted_lattice)
             && !source
                 .iter()
-                .any(|s| s.act == h.act && contributes_to_testimony(s, source))
+                .any(|s| s.act == h.act && contributes_to_testimony(s, source, source_lattice))
         {
             return Err(AuditRefusal::UnauthorizedClaimSmuggledInVerse);
         }
@@ -299,15 +301,15 @@ impl EpistemicAuditor {
         proposal: &ProposedUtterance,
         lattice: &PhonemeLattice,
     ) -> Result<(), AuditRefusal> {
-        // No union of represented hypotheses can exceed the entire retained mass.
-        if lattice.retained_mass < TAU_HEAR { return Ok(()); }
+        // Every lattice is audited, however little mass it retains: its
+        // readings stay in the listener's log either way.
         let dist = lex.parse_distribution(lattice, usize::MAX);
         if matches!(proposal.act, SpeechActIntent::Recite { .. }) {
             let source = realize_symbolic(log, lex, dialect, proposal)?;
             let permitted = lex.parse_distribution(&source, usize::MAX);
-            check_recited_claims(&dist.hypotheses, &permitted.hypotheses)
+            check_recited_claims(&dist.hypotheses, lattice, &permitted.hypotheses, &source)
         } else {
-            Self::audit_readings(log, memory, lex, &proposal.mode, &dist.hypotheses)
+            Self::audit_readings(log, memory, lex, &proposal.mode, &dist.hypotheses, lattice)
         }
     }
 
@@ -317,9 +319,10 @@ impl EpistemicAuditor {
         lexicon: &RussianLexicon,
         mode: &UtteranceMode,
         readings: &[crate::russian::LatticeParseHypothesis],
+        lattice: &PhonemeLattice,
     ) -> Result<(), AuditRefusal> {
         for h in readings {
-            if contributes_to_testimony(h, readings)
+            if contributes_to_testimony(h, readings, lattice)
                 && Self::license(log, memory, lexicon, &h.act, mode).is_err()
             {
                 return Err(AuditRefusal::UnlicensedAmbiguousParse);
@@ -763,24 +766,15 @@ impl EpistemicAuditor {
                     source_kind: h_src,
                     ..
                 } => {
-                    let aspect_ok = match (h_prop.aspect, prop.aspect) {
-                        (VerbalAspect::Perfective, _) => true,
-                        (VerbalAspect::Imperfective, VerbalAspect::Imperfective) => true,
-                        (VerbalAspect::Imperfective, VerbalAspect::Perfective) => false,
-                    };
-                    if h_prop.predicate == prop.predicate
-                        && h_prop.polarity == prop.polarity
-                        && h_prop.subject == prop.subject
-                        && (prop.object.is_none() || h_prop.object == prop.object)
-                        && (prop.instrument.is_none() || h_prop.instrument==prop.instrument)
-                        && (prop.place.is_none() || h_prop.place==prop.place)
-                        && aspect_ok
-                    {
+                    // The retelling must follow from what was heard. Under
+                    // negation that reverses: a heard «не открыл сундук» does
+                    // not back «не открыл» of everything, nor «не открывал».
+                    if h_prop.entails(prop) {
                         matched_mass += h.posterior;
-                        if let EvidentialSource::NamedReport(want)=source_kind {
-                            if *h_src==EvidentialSource::NamedReport(want) || (*h_src==EvidentialSource::Direct && identified_voice) {
-                                named_mass+=h.posterior;
-                            }
+                        // Only words heard from the named person carry that
+                        // name. A report that arrived as a report is «говорят».
+                        if *h_src == EvidentialSource::Direct && identified_voice {
+                            named_mass += h.posterior;
                         }
                     }
                 }
@@ -788,19 +782,19 @@ impl EpistemicAuditor {
             }
         }
 
-        if matched_mass < TAU_HEAR {
+        if !hearing::citable(matched_mass, lattice) {
             if saw_matching_question {
                 return Err(AuditRefusal::QuestionCannotLicenseTestimony(*seq));
             }
             return Err(AuditRefusal::InsufficientTestimonyMass {
                 seq: *seq,
                 found_milli: (matched_mass * 1000.0) as u32,
-                required_milli: (TAU_HEAR * 1000.0) as u32,
+                required_milli: (hearing::cut(lattice) * 1000.0) as u32,
             });
         }
 
         if let EvidentialSource::NamedReport(claimed_speaker) = source_kind {
-            if named_mass < TAU_HEAR {
+            if !hearing::citable(named_mass, lattice) {
                 return Err(AuditRefusal::UnresolvedSourceForMol(claimed_speaker));
             }
         }
@@ -973,7 +967,7 @@ impl EpistemicAuditor {
         }
 
         let src_dist = lexicon.parse_distribution(&ref_lattice, usize::MAX);
-        check_recited_claims(emitted_hyps, &src_dist.hypotheses)?;
+        check_recited_claims(emitted_hyps, &emitted_lattice, &src_dist.hypotheses, &ref_lattice)?;
 
         Ok(AuthorizedUtterance {
             lattice: emitted_lattice,
@@ -1063,10 +1057,8 @@ impl EpistemicAuditor {
             }
             PerceptObservation::ActionFeedback { target_kind, .. } => *target_kind == want,
             PerceptObservation::Speech { lattice, .. } => {
-                let d = lexicon.parse_distribution(lattice, 4);
-                d.hypotheses.iter().any(|h| {
-                    h.posterior >= 0.15
-                        && match &h.act {
+                audited_readings(lexicon, lattice).iter().any(|h| {
+                    match &h.act {
                             ParsedSpeechAct::Assert { proposition: hp, .. }
                             | ParsedSpeechAct::Ask {
                                 focus: Some(hp), ..
@@ -1104,14 +1096,13 @@ impl EpistemicAuditor {
                 actors.iter().any(|a| a.recognized_name == Some(want))
             }
             PerceptObservation::Speech { lattice, .. } => {
-
-                lexicon.parse_distribution(lattice, usize::MAX).hypotheses.iter().filter(|h| {
+                audited_readings(lexicon, lattice).iter().any(|h| {
                     match &h.act {
                         ParsedSpeechAct::Assert { proposition: p, .. } | ParsedSpeechAct::Ask { focus: Some(p), .. } =>
                             [&p.subject, &p.object].iter().any(|e| matches!(e.as_ref(), Some(LexicalEntity::PersonName(n)) if *n == want)),
                         _ => false,
                     }
-                }).map(|h| h.posterior).sum::<f32>() >= TAU_HEAR
+                })
             }
             _ => false,
         })
@@ -1128,10 +1119,8 @@ impl EpistemicAuditor {
                     .any(|o| o.seal.is_some() || o.broken_remnant_mark.is_some())
             }
             PerceptObservation::Speech { lattice, .. } => {
-                let d = lexicon.parse_distribution(lattice, 4);
-                d.hypotheses.iter().any(|h| {
-                    h.posterior >= 0.18
-                        && matches!(
+                audited_readings(lexicon, lattice).iter().any(|h| {
+                    matches!(
                             &h.act,
                             ParsedSpeechAct::Assert { proposition: hp, .. }
                                 if matches!(hp.predicate, ActionPredicate::BreakSeal | ActionPredicate::SealIntact)
@@ -1159,11 +1148,10 @@ impl EpistemicAuditor {
                     VisualTransitionKind::StaticPresence => {}
                 },
                 PerceptObservation::Speech { lattice, .. } => {
-                    let d = lexicon.parse_distribution(lattice, 4);
-                    if d.hypotheses.iter().any(|h| match &h.act {
+                    if audited_readings(lexicon, lattice).iter().any(|h| match &h.act {
                         ParsedSpeechAct::Assert {
                             proposition: hp, ..
-                        } => h.posterior >= 0.20 && hp.predicate == prop.predicate,
+                        } => hp.predicate == prop.predicate,
                         _ => false,
                     }) {
                         return true;
@@ -1445,9 +1433,204 @@ mod tests {
     }
 
     #[test]
-    fn citable_second_reading_of_vykhodil_requires_its_own_warrant() {
-        use crate::phoneme::{LatticeArc, LatticeNode, NodeId};
+    fn the_citable_reading_of_vykhodil_requires_its_own_warrant() {
         let lex = RussianLexicon::town_default();
+        let dialect = DialectProfile::MoscowStandard;
+        // The breath leans towards «выходи́л» (left): nothing else is citable.
+        let leaning_left = vykhodil(0.60);
+        let pred = |h: &crate::russian::LatticeParseHypothesis| match &h.act {
+            ParsedSpeechAct::Assert { proposition, .. } => Some(proposition.predicate),
+            _ => None,
+        };
+        let readings = lex.parse_distribution(&leaning_left, usize::MAX).hypotheses;
+        assert_eq!(pred(&readings[0]), Some(ActionPredicate::Leave), "{readings:?}");
+        assert!(
+            readings.iter().all(|h| hearing::citable(h.posterior, &leaning_left)
+                == (pred(h) == Some(ActionPredicate::Leave))),
+            "{readings:?}"
+        );
+        // The same words leaning towards «вы́ходил» (nursed) make that reading citable.
+        let leaning_nursed = vykhodil(0.40);
+        let nursed = lex.parse_distribution(&leaning_nursed, usize::MAX).hypotheses;
+        assert!(
+            nursed.iter().any(|h| pred(h) == Some(ActionPredicate::Nurse)
+                && hearing::citable(h.posterior, &leaning_nursed)),
+            "{nursed:?}"
+        );
+        // No hearing makes both citable.
+        for share in [0.05f32, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95] {
+            let l = vykhodil(share);
+            let both = lex.parse_distribution(&l, usize::MAX).hypotheses;
+            assert!(both.iter().filter(|h| hearing::citable(h.posterior, &l)).count() <= 1);
+        }
+        let percept = left_percept();
+        let log = [percept];
+        let memory = PrivateMemory::from_percepts(&log, AcquaintancePrior::berezovka_defaults());
+        let proposal = ProposedUtterance {
+            act: SpeechActIntent::Assert {
+                proposition: ClaimProposition::episode(
+                    Some("Лука"),
+                    ActionPredicate::Leave,
+                    VerbalAspect::Imperfective,
+                    None,
+                    true,
+                ),
+                source: EvidentialSource::Direct,
+                stance: EpistemicStance::Vouch,
+            },
+            contour: IntonationContour::Ik1Declarative,
+            mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness { seq: PerceptSeq(0) }),
+        };
+        assert!(
+            EpistemicAuditor::license(&log, &memory, &lex, &readings[0].act, &proposal.mode)
+                .is_ok()
+        );
+        assert!(EpistemicAuditor::verify_realization(
+            &log,
+            &memory,
+            &lex,
+            dialect,
+            &proposal,
+            leaning_left.clone()
+        )
+        .is_ok());
+        assert_eq!(
+            EpistemicAuditor::verify_realization(
+                &log,
+                &memory,
+                &lex,
+                dialect,
+                &proposal,
+                leaning_nursed
+            ),
+            Err(AuditRefusal::UnlicensedAmbiguousParse)
+        );
+        // A listener of the left-leaning breath cannot repeat the nursing.
+        let heard = [heard_percept(leaning_left)];
+        let listener = PrivateMemory::from_percepts(&heard, AcquaintancePrior::berezovka_defaults());
+        let retell = |predicate, aspect| {
+            EpistemicAuditor::verify_honest_assertion(
+                &heard,
+                &listener,
+                &lex,
+                &ClaimProposition::episode(Some("Лука"), predicate, aspect, None, true),
+                EvidentialSource::AnonymousReport,
+                EpistemicStance::Vouch,
+                &EvidenceTerm::Testified { seq: PerceptSeq(0) },
+            )
+        };
+        assert!(retell(ActionPredicate::Leave, VerbalAspect::Imperfective).is_ok());
+        assert!(matches!(
+            retell(ActionPredicate::Nurse, VerbalAspect::Perfective),
+            Err(AuditRefusal::InsufficientTestimonyMass { .. })
+        ));
+    }
+
+    fn heard_percept(lattice: PhonemeLattice) -> InhabitantPercept {
+        InhabitantPercept {
+            observation: PerceptObservation::Speech {
+                lattice,
+                voice: crate::percept::VoiceCue {
+                    register: crate::percept::PitchRegister::Baritone,
+                    spectral_brightness: 128,
+                    direction: crate::percept::RelativeDirection::SameRoom,
+                    snr_db: 26.,
+                },
+                co_visible_actor: None,
+            },
+            ..left_percept()
+        }
+    }
+
+    /// Whatever a listener can take from a hearing (a claim to repeat, an object
+    /// to talk about), the speaker's gate had to answer for. Planted mutations
+    /// that turn this red: returning early from `audit_hearing` when the lattice
+    /// retains less than 0.9, and letting `object_known` accept any reading of
+    /// posterior 0.15 or more.
+    #[test]
+    fn nothing_a_listener_can_use_escapes_the_speakers_audit() {
+        let lex = RussianLexicon::town_default();
+        let dialect = DialectProfile::MoscowStandard;
+        let evade = ProposedUtterance {
+            act: SpeechActIntent::Evade,
+            contour: IntonationContour::Ik1Declarative,
+            mode: UtteranceMode::NonAssertoric,
+        };
+        let nothing: [InhabitantPercept; 0] = [];
+        let blank = PrivateMemory::from_percepts(&nothing, AcquaintancePrior::berezovka_defaults());
+        let chest = ClaimProposition::episode(
+            Some("Фёдор"),
+            ActionPredicate::Open,
+            VerbalAspect::Perfective,
+            Some("сундук"),
+            true,
+        );
+        let (mut learned, mut retold, mut passed) = (0, 0, 0);
+        for retained in [0.03f32, 0.1, 0.2, 0.3, 0.45, 0.55, 0.7, 0.9, 1.0] {
+            let mut lattice = synthesize_russian_lattice(
+                "Фёдор откры́л сунду́к",
+                dialect,
+                IntonationContour::Ik1Declarative,
+                26.,
+            );
+            lattice.retained_mass = retained;
+            let audited =
+                EpistemicAuditor::audit_hearing(&nothing, &blank, &lex, dialect, &evade, &lattice)
+                    .is_err();
+            let heard = [heard_percept(lattice)];
+            let memory =
+                PrivateMemory::from_percepts(&heard, AcquaintancePrior::berezovka_defaults());
+            let learns =
+                EpistemicAuditor::check_referent_closure(&heard, &memory, &lex, &chest).is_ok();
+            let retells = EpistemicAuditor::verify_honest_assertion(
+                &heard,
+                &memory,
+                &lex,
+                &chest,
+                EvidentialSource::AnonymousReport,
+                EpistemicStance::Vouch,
+                &EvidenceTerm::Testified { seq: PerceptSeq(0) },
+            )
+            .is_ok();
+            assert!(audited || !(learns || retells), "retained mass {retained}");
+            learned += learns as u32;
+            retold += retells as u32;
+            passed += !audited as u32;
+        }
+        // Both sides of the cut occur in the sample.
+        assert!(learned >= 2 && retold >= 2 && passed >= 2, "{learned} {retold} {passed}");
+    }
+
+    fn left_percept() -> InhabitantPercept {
+        InhabitantPercept {
+            seq: PerceptSeq(0),
+            day_part: None,
+            place_cue: PlaceCue {
+                archetype: "двор",
+                indoor: false,
+                light_level: 1.,
+            },
+            observation: PerceptObservation::Visual {
+                actors: vec![VisualActorCue::observe(
+                    "Лука",
+                    "армяк",
+                    "средний",
+                    1.,
+                    false,
+                )],
+                objects: vec![],
+                transition: VisualTransitionKind::AttemptedOrOngoing {
+                    predicate: ActionPredicate::Leave,
+                    target_kind: "двор",
+                },
+                actor_cue_index: Some(0),
+            },
+        }
+    }
+
+    /// Two whole pronunciations of one homograph, «выходи́л» with the given share.
+    fn vykhodil(left: f32) -> PhonemeLattice {
+        use crate::phoneme::{LatticeArc, LatticeNode, NodeId};
         let dialect = DialectProfile::MoscowStandard;
         let mut nodes = vec![LatticeNode { frame_20ms: 0 }];
         let mut arcs = Vec::new();
@@ -1455,7 +1638,7 @@ mod tests {
         // Two whole pronunciations of one homograph. Keep their timings on
         // separate branches through the final /l/, with one common endpoint.
         let mut frames = 0;
-        for (surface, mass) in [("Лука́ выходи́л", 0.60_f32), ("Лука́ вы́ходил", 0.40)]
+        for (surface, mass) in [("Лука́ выходи́л", left), ("Лука́ вы́ходил", 1. - left)]
         {
             let l = synthesize_russian_lattice(
                 surface,
@@ -1506,71 +1689,7 @@ mod tests {
             aligned_paths: false,
         };
         lattice.sort_arcs();
-        let readings = lex.parse_distribution(&lattice, usize::MAX).hypotheses;
-        let pred = |h: &crate::russian::LatticeParseHypothesis| match &h.act {
-            ParsedSpeechAct::Assert { proposition, .. } => Some(proposition.predicate),
-            _ => None,
-        };
-        assert_eq!(
-            pred(&readings[0]),
-            Some(ActionPredicate::Leave),
-            "{readings:?}"
-        );
-        assert!(
-            readings
-                .iter()
-                .any(|h| pred(h) == Some(ActionPredicate::Nurse) && h.posterior >= TAU_HEAR),
-            "{readings:?}"
-        );
-        let percept = InhabitantPercept {
-            seq: PerceptSeq(0),
-            day_part: None,
-            place_cue: PlaceCue {
-                archetype: "двор",
-                indoor: false,
-                light_level: 1.,
-            },
-            observation: PerceptObservation::Visual {
-                actors: vec![VisualActorCue::observe(
-                    "Лука",
-                    "армяк",
-                    "средний",
-                    1.,
-                    false,
-                )],
-                objects: vec![],
-                transition: VisualTransitionKind::AttemptedOrOngoing {
-                    predicate: ActionPredicate::Leave,
-                    target_kind: "двор",
-                },
-                actor_cue_index: Some(0),
-            },
-        };
-        let log = [percept];
-        let memory = PrivateMemory::from_percepts(&log, AcquaintancePrior::berezovka_defaults());
-        let proposal = ProposedUtterance {
-            act: SpeechActIntent::Assert {
-                proposition: ClaimProposition::episode(
-                    Some("Лука"),
-                    ActionPredicate::Leave,
-                    VerbalAspect::Imperfective,
-                    None,
-                    true,
-                ),
-                source: EvidentialSource::Direct,
-                stance: EpistemicStance::Vouch,
-            },
-            contour: IntonationContour::Ik1Declarative,
-            mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness { seq: PerceptSeq(0) }),
-        };
-        assert!(
-            EpistemicAuditor::license(&log, &memory, &lex, &readings[0].act, &proposal.mode)
-                .is_ok()
-        );
-        assert_eq!(
-            EpistemicAuditor::verify_realization(&log, &memory, &lex, dialect, &proposal, lattice),
-            Err(AuditRefusal::UnlicensedAmbiguousParse)
-        );
+        lattice
     }
 
     #[test]
@@ -1808,7 +1927,7 @@ pub fn reply_to(
         contour,
         mode: UtteranceMode::NonAssertoric,
     };
-    let Some(h) = heard.hypotheses.first().filter(|h| h.posterior >= TAU_HEAR) else {
+    let Some(h) = heard.hypotheses.first().filter(|h| hearing::understood(h)) else {
         return nonassertoric(
             SpeechActIntent::Ask {
                 kind: QuestionKind::Repeat,

@@ -154,3 +154,11 @@ open Gorodok
 /-- info: 'Gorodok.Lexicon.honest_grounded_chain_is_true' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Lexicon.honest_grounded_chain_is_true
+
+/-- info: 'Gorodok.Dist.mass_pair_le_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Dist.mass_pair_le_one
+
+/-- info: 'Gorodok.Dist.majority_is_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Dist.majority_is_unique

@@ -613,7 +613,7 @@ pub fn realize_utterance(
                     .parse_lattice(lattice, 1)
                     .into_iter()
                     .next()
-                    .filter(|h| h.posterior >= crate::epistemic::TAU_HEAR)
+                    .filter(crate::hearing::understood)
                     .ok_or("no intelligible wording for vocal reproduction")?;
                 reading.surface_words.join(" ")
             }

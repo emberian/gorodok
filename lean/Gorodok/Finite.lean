@@ -96,6 +96,31 @@ private theorem expect_add (d : Dist α) (f g : α → Rat) :
     d.expect (fun x => f x + g x) = d.expect f + d.expect g := by
   induction d <;> simp_all [expect, Rat.mul_add] <;> grind
 
+/-- Two different outcomes share at most the whole mass. -/
+theorem mass_pair_le_one [DecidableEq α] (d : Dist α) {x y : α} (h : x ≠ y) :
+    d.mass x + d.mass y ≤ 1 := by
+  have bound : d.expect (fun z => (if z = x then (1 : Rat) else 0) + (if z = y then 1 else 0)) ≤
+      d.expect (fun _ => 1) := by
+    apply expect_mono
+    intro z
+    split <;> split
+    · exact absurd (‹z = x›.symm.trans ‹z = y›) h
+    · decide +kernel
+    · decide +kernel
+    · decide +kernel
+  rw [expect_add, expect_const] at bound
+  exact bound
+
+/-- Strictly more than half the mass belongs to at most one outcome. One half
+    is the smallest cut with this property: at any lower cut a two-way split
+    just above it makes both outcomes pass. -/
+theorem majority_is_unique [DecidableEq α] (d : Dist α) {x y : α}
+    (hx : 1/2 < d.mass x) (hy : 1/2 < d.mass y) : x = y := by
+  apply Classical.byContradiction
+  intro ne
+  have := d.mass_pair_le_one ne
+  grind
+
 private theorem expect_scale (d : Dist α) (f : α → Rat) (c : Rat) :
     d.expect (fun x => f x * c) = d.expect f * c := by
   induction d <;> simp_all [expect, Rat.add_mul, Rat.mul_assoc]

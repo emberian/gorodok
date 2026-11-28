@@ -458,7 +458,7 @@ impl<'a> Checker<'a> {
                     })
                 });
                 if !words_match
-                    || !(mass > 1.0 - crate::epistemic::TAU_HEAR)
+                    || !crate::hearing::citable(mass, lattice)
                     || lattice.scan_metre().intonation
                         == crate::phoneme::IntonationContour::Ik3PolarQuestion
                 {
@@ -514,7 +514,7 @@ impl<'a> Checker<'a> {
                     || dist
                         .hypotheses
                         .iter()
-                        .any(|h| h.posterior >= crate::epistemic::TAU_HEAR && !matches(&h.act))
+                        .any(|h| crate::hearing::citable(h.posterior, lattice) && !matches(&h.act))
                 {
                     return Err(E::WrongAnnouncement);
                 }

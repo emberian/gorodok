@@ -76,6 +76,9 @@ structure Channel (PropSym Wave Lat : Type) where
   Realize : RowStochastic (Claim PropSym) Wave
   AcousticZipa : RowStochastic Wave Lat
   Parse : RowStochastic Lat (ParsedClaim PropSym)
+  /-- A further cut that speaker and listeners of this channel share. The town
+      uses one half (`Dist.majority_is_unique`); the theorems hold for any. -/
+  cut : Rat := 0
 
 def Channel.receive (c : Channel P W L) := Dist.comp c.Realize c.AcousticZipa
 def Channel.speech (c : Channel P W L) := Dist.comp c.receive c.Parse
@@ -162,10 +165,11 @@ theorem mem_targets_of_positive [DecidableEq P] (sem : Weakening P)
   rw [Dist.expect_const] at upper
   exact (Rat.lt_iff_le_and_not_ge.mp pos).2 upper
 
-/-- Calibrate silence against the same pooled events and depth policy used in speech. -/
+/-- Calibrate silence against the same pooled events and depth policy used in speech,
+    and never go below the channel's shared cut. -/
 def tauHear [DecidableEq P] (sem : Weakening P) (c : Channel P W L) : Rat :=
   let noise := (Dist.comp c.AcousticZipa c.Parse) c.silence
-  (targets sem noise).foldr (fun q acc => max (entailedMass sem noise q) acc) 0
+  (targets sem noise).foldr (fun q acc => max (entailedMass sem noise q) acc) c.cut
 
 /-- A reading is heard only if it carries strictly more than the room's own noise does. -/
 private def reaches (threshold mass : Rat) : Bool := decide (0 < mass ∧ threshold < mass)
