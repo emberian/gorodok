@@ -37,6 +37,10 @@ fn kaldi_fbank_matches_independent_dft() {
         .zip(reference)
         .map(|(a, b)| (a - b).abs())
         .fold(0., f32::max);
+    println!(
+        "{} log-mel values, maximum absolute difference {max:e}",
+        actual.len()
+    );
     assert!(max <= 1e-5, "maximum log-mel difference {max}");
 }
 
@@ -148,7 +152,16 @@ fn live_silero_and_zipa() -> AudioResult<()> {
     let shifted = models.synthesize("Кто́ откры́вал сунду́к?", "xenia")?;
     let measured = models.hear(&shifted)?;
     let ordinary = Wave::read(&fixture("learner", "wav"))?;
-    assert_ne!(shifted.samples, ordinary.samples);
+    // Compare at the same PCM16 precision as the fixture.
+    assert!(
+        shifted.samples.len() != ordinary.samples.len()
+            || shifted
+                .samples
+                .iter()
+                .zip(&ordinary.samples)
+                .any(|(a, b)| (a - b).abs() > 1. / 32768.),
+        "moving the verb stress did not change the recording"
+    );
     let dist = RussianLexicon::town_default().parse_distribution(&measured, usize::MAX);
     println!(
         "откры́вал: /{}/, retained {:.6}, unresolved {:.6}, strongest {:?}",
