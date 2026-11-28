@@ -590,12 +590,17 @@ impl EpistemicAuditor {
         };
 
         if prop.predicate == ActionPredicate::SealIntact {
+            if prop.subject.is_some() || prop.place.is_some() || prop.instrument.is_some() {
+                return Err(AuditRefusal::InvalidDeduction("seal appearance does not identify an actor, place or tool"));
+            }
             let saw_seal = objects.iter().any(|o| {
+                if prop.object.as_ref().is_some_and(|obj| obj != &LexicalEntity::ObjectKind(o.apparent_kind)) {
+                    return false;
+                }
                 if prop.polarity {
                     matches!(o.seal, Some(ObservedSealCue::IntactWax { .. }))
                 } else {
                     matches!(o.seal, Some(ObservedSealCue::Unsealed))
-                        || o.broken_remnant_mark.is_some()
                 }
             });
             return if saw_seal {
@@ -607,9 +612,13 @@ impl EpistemicAuditor {
             };
         }
 
+        // The observer's room is not necessarily the room in the image.
+        if prop.place.is_some() {
+            return Err(AuditRefusal::InvalidDeduction("unlocalized visual action"));
+        }
         let mut grade = AuditGrade::Sufficient;
         if let Some(LexicalEntity::PersonName(want_name)) = prop.subject {
-            let cue_idx = actor_cue_index.unwrap_or(0);
+            let cue_idx = actor_cue_index.ok_or(AuditRefusal::UnsupportedActorAttribution(want_name))?;
             let mention = MentionId {
                 seq,
                 cue_index: cue_idx,
@@ -654,6 +663,9 @@ impl EpistemicAuditor {
                 predicate,
                 target_kind,
             } => {
+                if prop.instrument.is_some() {
+                    return Err(AuditRefusal::InvalidDeduction("attempt does not identify the instrument"));
+                }
                 if *predicate != prop.predicate {
                     return Err(AuditRefusal::InvalidDeduction("attempt predicate mismatch"));
                 }
@@ -811,10 +823,7 @@ impl EpistemicAuditor {
                     return Err(AuditRefusal::InvalidLieAnchorOrEdit);
                 };
                 Self::verify_anchor_supports_base(log_prefix, memory, lexicon, base, anchor)?;
-                if spoken.subject != base.subject
-                    || spoken.predicate != base.predicate
-                    || spoken.object != base.object
-                    || spoken.polarity == base.polarity
+                if *spoken != (ClaimProposition { polarity: !base.polarity, ..base.clone() })
                 {
                     return Err(AuditRefusal::InvalidLieAnchorOrEdit);
                 }
@@ -824,10 +833,7 @@ impl EpistemicAuditor {
                     return Err(AuditRefusal::InvalidLieAnchorOrEdit);
                 };
                 if base.aspect != VerbalAspect::Imperfective
-                    || spoken.aspect != VerbalAspect::Perfective
-                    || spoken.predicate != base.predicate
-                    || spoken.subject != base.subject
-                    || spoken.object != base.object
+                    || *spoken != (ClaimProposition { aspect: VerbalAspect::Perfective, ..base.clone() })
                 {
                     return Err(AuditRefusal::InvalidLieAnchorOrEdit);
                 }
@@ -843,9 +849,7 @@ impl EpistemicAuditor {
                     return Err(AuditRefusal::OutsideEpistemicCone(replacement_subject));
                 }
                 Self::verify_anchor_supports_base(log_prefix, memory, lexicon, base, anchor)?;
-                if spoken.subject != Some(LexicalEntity::PersonName(replacement_subject))
-                    || spoken.predicate != base.predicate
-                    || spoken.object != base.object
+                if *spoken != (ClaimProposition { subject: Some(LexicalEntity::PersonName(replacement_subject)), ..base.clone() })
                 {
                     return Err(AuditRefusal::InvalidLieAnchorOrEdit);
                 }
@@ -1436,6 +1440,8 @@ mod tests {
         assert!(check(ActionPredicate::SealIntact, "сума").is_ok());
         assert!(check(ActionPredicate::SealIntact, "сундук").is_err());
         assert!(check(ActionPredicate::Open, "сума").is_err());
+        let chest = ClaimProposition::episode(None, ActionPredicate::SealIntact, VerbalAspect::Perfective, Some("сундук"), true);
+        assert!(EpistemicAuditor::verify_eyewitness(&log, &mem, &chest, PerceptSeq(0)).is_err());
     }
 
     #[test]

@@ -430,9 +430,12 @@ impl<P: CandidatePolicy> ResidentMind<P> {
         let proposal = match intent {
             Tell { claim, .. } | AnnounceDiscovery(claim) => {
                 let protected = self.memory.protect_self == Some(self.name)
-                    && claim.polarity
                     && claim.subject == Some(LexicalEntity::PersonName(self.name))
-                    && matches!(claim.object, Some(LexicalEntity::ObjectKind(k)) if interesting(claim.predicate, k));
+                    && match claim.object {
+                        Some(LexicalEntity::ObjectKind(k)) => interesting(claim.predicate, k),
+                        None => matches!(claim.predicate, ActionPredicate::BreakSeal | ActionPredicate::Open | ActionPredicate::Take),
+                        _ => false,
+                    };
                 if protected && self.trigger.is_none() {
                     return None;
                 }

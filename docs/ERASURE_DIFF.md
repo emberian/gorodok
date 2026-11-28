@@ -84,11 +84,11 @@ Two 48-hour runs, midnight to midnight. Seed `0xb37e20f4a19c5501`. Read the seco
 
 ## Event record
 
-At 17:00 on day 1, Марфа’s departure from the chapel completed in A. In B the same move stopped at the threshold for one half-hour. Both controllers continued from their own observations. A committed 461 events and B committed 416.
+At 17:00 on day 1, Марфа’s departure from the chapel completed in A. In B the same move stopped at the threshold for one half-hour. Both controllers continued from their own observations. A committed 462 events and B committed 417.
 
 At 08:30 in A, Марфа says «Фёдор открыва́л сунду́к». At 08:30, Никита names the source aloud with «Ма́рфа мол Фёдор открыва́л сунду́к». B’s second morning loses both lines, pointing to Марфа as the missing witness.
 
-The speaker gate withheld 9 ambiguous performances in A and 11 in B; none entered a listener's log.
+The speaker gate withheld 8 ambiguous performances in A and 10 in B; none entered a listener's log.
 
 At 07:30 in A and 07:30 in B, Софья says «ока́зывается печа́ть слома́ли». The physical warrants are expected otherwise at #0 → inspected wax and cord #169 in A and expected otherwise at #100 → inspected wax and cord #160 in B.
 
