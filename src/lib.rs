@@ -2,5 +2,7 @@
 //! epistemic non-escalation over a content-addressed causal world record.
 
 pub mod hash;
+pub mod ledger;
+pub mod percept;
 pub mod phoneme;
 pub mod russian;
