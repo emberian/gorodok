@@ -335,7 +335,7 @@ impl EpistemicAuditor {
         prop: &ClaimProposition,
     ) -> Result<(), AuditRefusal> {
         if let Some(LexicalEntity::PersonName(name)) = prop.subject {
-            if !memory.is_known_resident(name) && !Self::person_mentioned_in_log(log_prefix, name) {
+            if !memory.is_known_resident(name) && !Self::person_mentioned_in_log(log_prefix, lexicon, name) {
                 return Err(AuditRefusal::OutsideEpistemicCone(name));
             }
         }
@@ -346,7 +346,7 @@ impl EpistemicAuditor {
                 }
             }
             if let Some(LexicalEntity::PersonName(name)) = ent {
-                if !memory.is_known_resident(name) && !Self::person_mentioned_in_log(log_prefix, name) {
+                if !memory.is_known_resident(name) && !Self::person_mentioned_in_log(log_prefix, lexicon, name) {
                     return Err(AuditRefusal::OutsideEpistemicCone(name));
                 }
             }
@@ -1168,10 +1168,20 @@ impl EpistemicAuditor {
         log_prefix.iter().any(|p| p.place_cue.archetype == want)
     }
 
-    fn person_mentioned_in_log(log_prefix: &[InhabitantPercept], want: &str) -> bool {
+    fn person_mentioned_in_log(log_prefix: &[InhabitantPercept], lexicon: &RussianLexicon, want: &str) -> bool {
         log_prefix.iter().any(|p| match &p.observation {
             PerceptObservation::Visual { actors, .. } => {
                 actors.iter().any(|a| a.recognized_name == Some(want))
+            }
+            PerceptObservation::Speech { lattice, .. } => {
+
+                lexicon.parse_distribution(lattice, 6).hypotheses.iter().filter(|h| {
+                    match &h.act {
+                        ParsedSpeechAct::Assert { proposition: p, .. } | ParsedSpeechAct::Ask { focus: Some(p), .. } =>
+                            [&p.subject, &p.object].iter().any(|e| matches!(e.as_ref(), Some(LexicalEntity::PersonName(n)) if *n == want)),
+                        _ => false,
+                    }
+                }).map(|h| h.posterior).sum::<f32>() >= TAU_HEAR
             }
             _ => false,
         })
@@ -1314,12 +1324,7 @@ mod tests {
                 actor_cue_index: Some(0),
             },
         }];
-        let mem = PrivateMemory::from_percepts_with_context(
-            &log,
-            priors,
-            vec!["контора"],
-            None,
-        );
+        let mem = PrivateMemory::from_percepts(&log, priors);
 
         // 1. Honest Imperfective «Ники́та открыва́л сунду́к» -> admitted!
         let ok_impf = EpistemicAuditor::verify_utterance(
@@ -1454,12 +1459,7 @@ mod tests {
                 },
             },
         ];
-        let mem = PrivateMemory::from_percepts_with_context(
-            &log,
-            priors,
-            vec!["контора", "лавка"],
-            None,
-        );
+        let mem = PrivateMemory::from_percepts(&log, priors);
 
         // Hearing ИК-3 polar question CANNOT license `мол` testimony!
         let from_question = EpistemicAuditor::verify_utterance(

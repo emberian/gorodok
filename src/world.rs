@@ -16,7 +16,7 @@ use crate::ledger::{
     RightEntry, RightId, SealFacet, ThingId, ThingKind, ThingState, WorldLedger,
 };
 use crate::percept::{
-    AcquaintancePrior, AcousticCueKind, DayPart, InhabitantPercept, ObjectFacetCue,
+    ResidentEndowment, AcousticCueKind, DayPart, InhabitantPercept, ObjectFacetCue,
     PerceptObservation, PerceptSeq, PitchRegister, PlaceCue, PrivateMemory, RelativeDirection,
     ResidentPerceptLog, TactileOutcome, VisualActorCue, VisualTransitionKind, VoiceCue,
 };
@@ -35,6 +35,7 @@ pub struct ResidentProfile {
     pub stature: &'static str,
     pub voice_register: PitchRegister,
     pub spectral_brightness: u8,
+    pub endowment: ResidentEndowment,
     pub ear_transducer: Option<SoundChangeTransducer>,
 }
 
@@ -228,7 +229,6 @@ pub struct World {
     pub lexicon: RussianLexicon,
     pub ledger: WorldLedger,
     pub residents: BTreeMap<ResidentId, ResidentProfile>,
-    pub known_places: Vec<&'static str>,
     pub events: Vec<CausalEvent>,
     pub percept_logs: BTreeMap<ResidentId, ResidentPerceptLog>,
     pub private_audit_grades: Vec<(u64, ResidentId, AuditGrade)>,
@@ -252,16 +252,6 @@ impl World {
             logs.insert(r.id, ResidentPerceptLog::new());
             res_map.insert(r.id, r);
         }
-        let mut known_places: Vec<&'static str> = ledger
-            .entries()
-            .values()
-            .filter_map(|ve| match &ve.value {
-                LedgerValue::Place(p) => Some(p.archetype),
-                _ => None,
-            })
-            .collect();
-        known_places.sort_unstable();
-        known_places.dedup();
 
         let mut w = Self {
             world_seed,
@@ -272,7 +262,7 @@ impl World {
             initial_day_part,
             ledger,
             residents: res_map,
-            known_places,
+
             events: Vec::new(),
             percept_logs: logs,
             private_audit_grades: Vec::new(),
@@ -297,7 +287,7 @@ impl World {
             }
             let holdings = self.held_things(rid);
             let has_loupe = self.holds_instrument(&holdings, InstrumentKind::SealLoupe);
-            let actors = self.build_room_actor_cues(place_id, Some(rid), light, None);
+            let actors = self.build_room_actor_cues(rid, place_id, Some(rid), light, None);
             let objects = self.build_room_object_cues(place_id, rid, light, has_loupe, &[]);
             self.percept_logs.get_mut(&rid).unwrap().record_observation(
                 DayPart::observe(self.current_day_part, place.sky_visible),
@@ -330,22 +320,10 @@ impl World {
     }
 
     pub fn build_private_memory(&self, resident: ResidentId) -> PrivateMemory {
-        let priors: Vec<AcquaintancePrior> = self
-            .residents
-            .values()
-            .map(|r| AcquaintancePrior {
-                name: r.name,
-                typical_coat: r.coat,
-                stature: r.stature,
-                voice_register: r.voice_register,
-            })
-            .collect();
-        PrivateMemory::from_percepts_with_context(
-            self.visible_percepts(resident),
-            priors,
-            self.known_places.clone(),
-            self.official_seal_mark,
-        )
+        match self.residents.get(&resident) {
+            Some(profile) => PrivateMemory::from_endowment(self.visible_percepts(resident), &profile.endowment),
+            None => PrivateMemory::new(Vec::new()),
+        }
     }
 
     pub fn verify_utterance_for_resident(
@@ -1657,13 +1635,7 @@ impl World {
 
                     if rx_lat.snr_db >= -6.0 {
                         let co_vis = if seen_clarity >= 0.22 {
-                            Some(VisualActorCue::observe(
-                                speaker_prof.name,
-                                speaker_prof.coat,
-                                speaker_prof.stature,
-                                seen_clarity,
-                                true,
-                            ))
+                            Some(self.face_cue(rid, speaker_prof, seen_clarity, true))
                         } else {
                             None
                         };
@@ -1737,7 +1709,7 @@ impl World {
 
                     if seen_clarity >= 0.18 {
                         let actors =
-                            self.build_room_actor_cues(ev.place, None, seen_clarity, ev.actor);
+                            self.build_room_actor_cues(rid, ev.place, None, seen_clarity, ev.actor);
                         let actor_idx = ev.actor.and_then(|aid| {
                             let aname = self.residents[&aid].name;
                             let acoat = self.residents[&aid].coat;
@@ -1906,8 +1878,18 @@ impl World {
         })
     }
 
+    fn face_cue(&self, observer: ResidentId, person: &ResidentProfile, clarity: f32, speaking: bool) -> VisualActorCue {
+        let mut cue = VisualActorCue::observe(person.name, person.coat, person.stature, clarity, speaking);
+        if !self.residents[&observer].endowment.acquaintances.iter().any(|p| p.name == person.name) {
+            cue.recognized_name = None;
+        }
+        cue
+    }
+
     fn build_room_actor_cues(
+
         &self,
+        observer: ResidentId,
         place_id: PlaceId,
         skip_self: Option<ResidentId>,
         clarity: f32,
@@ -1931,7 +1913,7 @@ impl World {
             .into_iter()
             .map(|rid| {
                 let p = &self.residents[&rid];
-                VisualActorCue::observe(p.name, p.coat, p.stature, clarity, false)
+                self.face_cue(observer, p, clarity, false)
             })
             .collect()
     }
@@ -1977,9 +1959,12 @@ impl World {
             if !visible_here {
                 continue;
             }
-            if let Some(cue) =
+            if let Some(mut cue) =
                 ObjectFacetCue::observe_thing(ts, clarity, has_loupe, close_insp, accessible)
             {
+                if cue.apparent_kind == crate::percept::REFERENCE_DIE && !focus_things.contains(&ts.id) {
+                    cue.seal = None;
+                }
                 out.push(cue);
             }
         }
@@ -2129,4 +2114,23 @@ fn mix_channel_seed(world_seed: u64, event_seq: u64, observer_id: u32) -> u64 {
         ^ ((observer_id as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9));
     z = (z ^ (z >> 30)).wrapping_mul(0x94d0_49bb_1331_11eb);
     z ^ (z >> 31)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::town::{build_berezovka_world, RES_DUNYA, RES_EREMEI};
+
+    #[test]
+    fn unseen_coat_and_uninspected_die_do_not_enter_private_memory() {
+        let world = build_berezovka_world();
+        let mut other = world.clone();
+        other.residents.get_mut(&RES_DUNYA).unwrap().coat = "шуба";
+        other.official_seal_mark = Some(DieMarkId(919));
+        let memory = world.build_private_memory(RES_EREMEI);
+        assert_eq!(world.visible_percepts(RES_EREMEI), other.visible_percepts(RES_EREMEI));
+        assert_eq!(memory, other.build_private_memory(RES_EREMEI));
+        assert!(!memory.is_known_resident("Дуня"));
+        assert_eq!(memory.known_official_seal_mark(), None);
+    }
 }

@@ -258,7 +258,7 @@ fn mk_thing(
 }
 
 pub fn berezovka_residents() -> Vec<ResidentProfile> {
-    vec![
+    let mut people = vec![
         ResidentProfile {
             id: RES_PYOTR,
             name: "Пётр",
@@ -268,6 +268,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::Baritone,
             spectral_brightness: 122,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         // Фёдор and Никита share ("тулуп", "высокий", LowBass, spectral_brightness: 96),
@@ -281,6 +282,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "высокий",
             voice_register: PitchRegister::LowBass,
             spectral_brightness: 96,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
@@ -292,6 +294,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::HighSoprano,
             spectral_brightness: 156,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
@@ -303,6 +306,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "высокий",
             voice_register: PitchRegister::LowBass,
             spectral_brightness: 96,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
@@ -314,6 +318,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "высокий",
             voice_register: PitchRegister::Baritone,
             spectral_brightness: 112,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
@@ -325,6 +330,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::TenorContralto,
             spectral_brightness: 134,
+            endowment: Default::default(),
             ear_transducer: Some(SoundChangeTransducer::southern_russian_valley()),
         },
         ResidentProfile {
@@ -336,6 +342,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "сутулый",
             voice_register: PitchRegister::Baritone,
             spectral_brightness: 118,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
@@ -347,6 +354,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::HighSoprano,
             spectral_brightness: 162,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
@@ -362,6 +370,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "сутулый",
             voice_register: PitchRegister::TenorContralto,
             spectral_brightness: 140,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
@@ -373,6 +382,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::HighSoprano,
             spectral_brightness: 160,
+            endowment: Default::default(),
             ear_transducer: None,
         },
         ResidentProfile {
@@ -384,6 +394,7 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "сутулый",
             voice_register: PitchRegister::TenorContralto,
             spectral_brightness: 128,
+            endowment: Default::default(),
             ear_transducer: Some(SoundChangeTransducer::northern_tsokanje_valley()),
         },
         ResidentProfile {
@@ -395,9 +406,27 @@ pub fn berezovka_residents() -> Vec<ResidentProfile> {
             stature: "средний",
             voice_register: PitchRegister::Baritone,
             spectral_brightness: 116,
+            endowment: Default::default(),
             ear_transducer: None,
         },
-    ]
+    ];
+    // Personal history belongs to the town fixture. Workmates recall the people
+    // they have met. The visiting apothecary knows only his own appearance.
+    let portraits: Vec<_> = people.iter().map(|p| crate::percept::AcquaintancePrior {
+        name: p.name, typical_coat: p.coat, stature: p.stature, voice_register: p.voice_register,
+    }).collect();
+    for p in &mut people {
+        let (contacts, places): (&[&str], &[&str]) = match p.id {
+            RES_PYOTR | RES_NIKITA | RES_MARFA => (&["Пётр", "Никита", "Марфа", "Фёдор", "Софья"], &["контора", "часовня"]),
+            RES_KUZMA | RES_LUKA => (&["Лука", "Кузьма", "Марфа", "Никита", "Пётр", "Фёдор"], &["лавка", "двор"]),
+            RES_ARKHIP | RES_SOFYA => (&["Фёдор", "Никита", "Пётр", "Марфа"], &["контора", "двор"]),
+            RES_FYODOR | RES_SAMSON => (&["Самсон", "Фёдор", "Никита"], &["кузница"]),
+            _ => (&[], &[]),
+        };
+        p.endowment.acquaintances = portraits.iter().copied().filter(|a| a.name == p.name || contacts.contains(&a.name)).collect();
+        p.endowment.places = places.to_vec();
+    }
+    people
 }
 
 /// Constructs the deterministic initial `World` for Почтовая станция «Берёзовка».
@@ -604,7 +633,7 @@ pub fn build_berezovka_world() -> World {
         ),
         mk_thing(
             THING_OFFICIAL_DIE,
-            "печать",
+            crate::percept::REFERENCE_DIE,
             Custody::HeldBy(RES_PYOTR),
             ThingKind::SealDie {
                 mark: OFFICIAL_UYEZD_MARK,

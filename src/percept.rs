@@ -23,6 +23,8 @@ use crate::phoneme::{BandAttenuation, PhonemeLattice};
 use crate::russian::ActionPredicate;
 use std::collections::BTreeMap;
 
+pub const REFERENCE_DIE: &str = "образцовая матрица";
+
 pub const FACE_RECOGNITION_CLARITY_MIN: f32 = 0.72;
 pub const LOUPE_SEAL_LIGHT_MIN: f32 = 0.55;
 pub const INSCRIPTION_READ_LIGHT_MIN: f32 = 0.45;
@@ -857,7 +859,14 @@ impl ResidentPerceptLog {
 // `AcquaintancePrior`, `TrackHypothesis`, & Pure-Fold `PrivateMemory`
 // ============================================================================
 
-/// Publicly known appearance and voice profile of a town resident.
+/// Stable, personal familiarity at genesis. An empty endowment is a newcomer.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ResidentEndowment {
+    pub acquaintances: Vec<AcquaintancePrior>,
+    pub places: Vec<&'static str>,
+}
+
+/// Familiar appearance and voice profile of a town resident.
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct AcquaintancePrior {
     pub name: &'static str,
@@ -1055,7 +1064,7 @@ fn voice_register_likelihood(prior_reg: PitchRegister, cue: &VoiceCue) -> f32 {
 pub struct PrivateMemory {
     pub priors: Vec<AcquaintancePrior>,
     pub known_places: Vec<&'static str>,
-    pub official_seal_mark: Option<DieMarkId>,
+    official_seal_mark: Option<DieMarkId>,
     pub tracks: BTreeMap<MentionId, TrackHypothesis>,
     /// Maps canonical `apparent_kind` -> `(last_observed_seq, currently_expected_intact)`.
     pub expected_intact_objects: BTreeMap<&'static str, (PerceptSeq, bool)>,
@@ -1088,21 +1097,9 @@ impl PrivateMemory {
         mem
     }
 
-    pub fn from_percepts_with_context(
-        percepts: &[InhabitantPercept],
-        priors: Vec<AcquaintancePrior>,
-        known_places: Vec<&'static str>,
-        official_seal_mark: Option<DieMarkId>,
-    ) -> Self {
-        let mut mem = Self {
-            priors,
-            known_places,
-            official_seal_mark,
-            tracks: BTreeMap::new(),
-            expected_intact_objects: BTreeMap::new(),
-            mirative_surprises: BTreeMap::new(),
-            known_seal_marks: BTreeMap::new(),
-        };
+    pub fn from_endowment(percepts: &[InhabitantPercept], endowment: &ResidentEndowment) -> Self {
+        let mut mem = Self::new(endowment.acquaintances.clone());
+        mem.known_places.clone_from(&endowment.places);
         for p in percepts {
             mem.ingest(p);
         }
@@ -1128,6 +1125,9 @@ impl PrivateMemory {
     }
 
     pub fn ingest(&mut self, percept: &InhabitantPercept) {
+        if !self.known_places.contains(&percept.place_cue.archetype) {
+            self.known_places.push(percept.place_cue.archetype);
+        }
         match &percept.observation {
             PerceptObservation::Visual {
                 actors, objects, ..
@@ -1142,6 +1142,11 @@ impl PrivateMemory {
                     self.tracks.insert(mention, hyp);
                 }
                 for obj in objects {
+                    if obj.apparent_kind == REFERENCE_DIE {
+                        if let Some(ObservedSealCue::IntactWax { resolved_mark: Some(mark) }) = obj.seal {
+                            self.official_seal_mark = Some(mark);
+                        }
+                    }
                     self.update_object_intactness(percept.seq, obj);
                 }
             }
