@@ -1,6 +1,7 @@
 //! Natural deduction over one resident's local sequence clock and public sensory cues.
 //! Proof terms are untrusted. Only leaves read the log. No rule reads a World or seal.
 use crate::ledger::DieMarkId;
+pub use crate::percept::ResidentEndowment;
 use crate::percept::{
     InhabitantPercept, ObjectFacetCue, ObservedSealCue, PerceptObservation, PerceptSeq,
     VisualActorCue, VisualTransitionKind, FACE_RECOGNITION_CLARITY_MIN, INSCRIPTION_READ_LIGHT_MIN,
@@ -60,6 +61,8 @@ pub enum EpistemicFormula {
     Not(Box<Self>),
     Implies(Box<Self>, Box<Self>),
     ExistsActor(Pred, ObjRef, TimeSpan),
+    /// A scar/remnant dates the observation, not the breaking. It cannot localize a culprit.
+    PriorSealBreak(ObjRef, PerceptSeq),
     Knows(ResidentRef, Box<Self>),
     CouldKnow(ResidentRef, Box<Self>),
     HeardIgnoranceWords(ResidentRef, PerceptSeq),
@@ -70,7 +73,7 @@ use EpistemicFormula as F;
 /// Surveyed single-room view. A unique fixed landmark in the image identifies
 /// the source room even when the observer is looking through a doorway.
 /// Each portal has a distinct, continuously running, non-resetting pair of counters.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RoomSurvey {
     pub landmark: ObjRef,
     pub portals: BTreeMap<PortalRef, ObjRef>,
@@ -84,13 +87,6 @@ pub struct RoomSurvey {
 /// A finite, exhaustive cast for a particular role, with visible (coat, stature)
 /// signatures. Supplied at genesis for a puzzle with a known cast.
 pub type Cast = BTreeMap<EntityRef, (&'static str, &'static str)>;
-
-#[derive(Clone, Debug, Default)]
-pub struct ResidentEndowment {
-    pub acquaintances: BTreeSet<EntityRef>,
-    pub rooms: BTreeMap<PlaceRef, RoomSurvey>,
-    pub casts: BTreeMap<(Pred, ObjRef), Cast>,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TrustAssumption {
@@ -129,6 +125,7 @@ impl Judgement {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CueSelector {
     Facet(ObjRef, FacetAtom),
+    BrokenSealTrace(ObjRef),
     Presence(EntityRef),
     Action,
     Occupants,
@@ -285,7 +282,7 @@ impl<'a> Checker<'a> {
     fn named(&self, a: &VisualActorCue) -> Option<EntityRef> {
         a.recognized_name.filter(|name| {
             a.face_clarity >= FACE_RECOGNITION_CLARITY_MIN
-                && self.endowment.acquaintances.contains(name)
+                && self.endowment.acquaintances.iter().any(|p| p.name == *name)
         })
     }
 
@@ -344,6 +341,14 @@ impl<'a> Checker<'a> {
         let light = p.place_cue.light_level;
         let mut assumptions = Assumptions::new();
         let conclusion = match cue {
+            CueSelector::BrokenSealTrace(obj) => {
+                let o = unique(objects(p)?.iter().filter(|o| o.apparent_kind == *obj))?;
+                let scar = o.mouth_open.is_some() && facet_seen(o, &FacetAtom::CordNicked(true), light);
+                if !scar && !(light >= 0.20 && o.broken_remnant_mark.is_some()) {
+                    return Err(E::CueUnavailable);
+                }
+                F::PriorSealBreak(obj, seq)
+            }
             CueSelector::Facet(obj, facet) => {
                 let o = unique(objects(p)?.iter().filter(|o| o.apparent_kind == *obj))?;
                 if !facet_seen(o, facet, light) {
@@ -616,6 +621,11 @@ impl<'a> Checker<'a> {
                         let pred = match (closed, open) {
                             (FacetAtom::MouthOpen(false), FacetAtom::MouthOpen(true)) => Pred::Open,
                             (FacetAtom::Sealed(true), FacetAtom::Sealed(false)) => Pred::BreakSeal,
+                            (FacetAtom::ResolvedMark(a), FacetAtom::ResolvedMark(b)) if a != b
+                                && [t.start, u.end].into_iter().all(|s| self.at(s).ok()
+                                    .and_then(|p| objects(p).ok()).is_some_and(|cues| cues.iter().any(|o|
+                                        o.apparent_kind == *x && o.mouth_open.is_some()
+                                        && matches!(o.seal, Some(ObservedSealCue::IntactWax { .. }))))) => Pred::BreakSeal,
                             _ => return Err(E::MismatchedPremise),
                         };
                         F::ExistsActor(
@@ -863,6 +873,8 @@ pub fn check_deduced_claim(
     };
     let (subject, predicate, object, aspect) = match *formula {
         F::Did(who, p, o, a, _) => (who, p, o, a),
+        F::ExistsActor(Pred::BreakSeal, _, _) | F::PriorSealBreak(..) if polarity =>
+            (None, Pred::BreakSeal, "печать", Aspect::Perfective),
         F::ExistsActor(p, o, _) if polarity => (None, p, o, Aspect::Perfective),
         _ => return Err(E::MismatchedPremise),
     };

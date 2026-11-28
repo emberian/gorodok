@@ -7,6 +7,7 @@
 //! or `&[SealedPercept]`. Thus auditor acceptance or refusal is guaranteed by Rust type
 //! signature to leak zero bits of hidden world state.
 
+use crate::calculus::{check_deduced_claim, ProofTerm};
 use crate::percept::{
     InhabitantPercept, MentionId, ObservedSealCue, PerceptObservation, PerceptSeq, PrivateMemory,
     VisualTransitionKind,
@@ -28,35 +29,6 @@ pub const TAU_CLEAR_ID: f32 = 0.70;
 pub const TAU_THIN_ID: f32 = 0.34;
 pub const TAU_MOL_VOICE_ID: f32 = 0.52;
 
-/// Closed finite set of public deduction rules over a resident's own percept prefix.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub enum DeductionRule {
-    /// Observed an object closed/intact at `earlier_seq` and open/broken at `later_seq`:
-    /// licenses an impersonal (`subject: None`) `Perfective` state-change claim (`сунду́к откры́ли`,
-    /// `печа́ть слома́ли`) without licensing any unseen perpetrator's name!
-    StateChangeBetween {
-        earlier_seq: PerceptSeq,
-        later_seq: PerceptSeq,
-        object_kind: &'static str,
-    },
-    /// Observed a seal impression under a loupe at `seal_seq` whose resolved `DieMarkId` differs
-    /// from an official reference die mark observed at `reference_seq` (or whose cord is nicked):
-    /// licenses `печа́ть слома́ли` (and dubitative `сума́ я́кобы запеча́тана`).
-    TamperedSeal {
-        seal_seq: PerceptSeq,
-        reference_seq: Option<PerceptSeq>,
-    },
-    /// Combines a valid `StateChangeBetween` with visual observation of a single known resident
-    /// alone with the object across the window (`clarity >= TAU_CLEAR_ID`).
-    ExclusiveAccess {
-        earlier_seq: PerceptSeq,
-        later_seq: PerceptSeq,
-        lone_witness_seq: PerceptSeq,
-        suspect: &'static str,
-        object_kind: &'static str,
-    },
-}
-
 /// Local epistemic warrant supplied by a resident controller for an honest utterance.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum EvidenceTerm {
@@ -65,7 +37,7 @@ pub enum EvidenceTerm {
     /// Prior spoken assertion perceived at `seq` in `log_prefix` with posterior `>= TAU_HEAR`.
     Testified { seq: PerceptSeq },
     /// Closed deduction over percepts in `log_prefix`.
-    Deduced { rule: DeductionRule },
+    Deduced(ProofTerm),
     /// Mirative discovery (`оказывается`): `prior_seq` established the opposite expectation, and
     /// `new_evidence` (`seq > prior_seq`) overturned it.
     Discovery {
@@ -489,7 +461,12 @@ impl EpistemicAuditor {
             if p_idx >= log_prefix.len() {
                 return Err(AuditRefusal::PerceptOutOfBounds(*prior_seq));
             }
-            let new_seq = Self::primary_seq_of_evidence(new_evidence);
+            let new_seq = match new_evidence.as_ref() {
+                EvidenceTerm::Deduced(proof) => check_deduced_claim(log_prefix, &memory.endowment, proof, prop)
+                    .ok().and_then(|j| j.latest),
+                EvidenceTerm::Eyewitness { seq } | EvidenceTerm::Testified { seq } => Some(*seq),
+                _ => None,
+            }.ok_or(AuditRefusal::MirativeWithoutPriorContradiction)?;
             if new_seq.0 <= prior_seq.0 {
                 return Err(AuditRefusal::MirativeWithoutPriorContradiction);
             }
@@ -527,7 +504,7 @@ impl EpistemicAuditor {
                     let percept = log_prefix
                         .get(idx)
                         .ok_or(AuditRefusal::PerceptOutOfBounds(*seq))?;
-                    if Self::has_dubious_surface_seal(percept, memory) {
+                    if Self::has_dubious_surface_seal(percept, memory, prop) {
                         return Ok(AuditGrade::Sufficient);
                     }
                     return Err(AuditRefusal::DubitativeWithoutTestimonyOrSurfaceDoubt);
@@ -543,8 +520,8 @@ impl EpistemicAuditor {
             (EvidentialSource::Direct, EvidenceTerm::Eyewitness { seq }) => {
                 Self::verify_eyewitness(log_prefix, memory, prop, *seq)
             }
-            (EvidentialSource::Direct, EvidenceTerm::Deduced { rule }) => {
-                Self::verify_deduction(log_prefix, memory, prop, rule)
+            (EvidentialSource::Direct, EvidenceTerm::Deduced(proof)) => {
+                Self::verify_deduction(log_prefix, memory, prop, proof)
             }
             (
                 EvidentialSource::NamedReport(_) | EvidentialSource::AnonymousReport,
@@ -714,128 +691,11 @@ impl EpistemicAuditor {
     }
 
     fn verify_deduction(
-        log_prefix: &[InhabitantPercept],
-        memory: &PrivateMemory,
-        prop: &ClaimProposition,
-        rule: &DeductionRule,
+        log: &[InhabitantPercept], memory: &PrivateMemory, prop: &ClaimProposition, proof: &ProofTerm,
     ) -> Result<AuditGrade, AuditRefusal> {
-        match rule {
-            DeductionRule::StateChangeBetween {
-                earlier_seq,
-                later_seq,
-                object_kind,
-            } => {
-                if earlier_seq.0 >= later_seq.0 {
-                    return Err(AuditRefusal::InvalidDeduction(
-                        "earlier_seq must precede later_seq",
-                    ));
-                }
-                if prop.subject.is_some() {
-                    return Err(AuditRefusal::InvalidDeduction(
-                        "endpoint state change cannot name an unseen perpetrator",
-                    ));
-                }
-                let p_early = log_prefix
-                    .get(earlier_seq.0 as usize)
-                    .ok_or(AuditRefusal::PerceptOutOfBounds(*earlier_seq))?;
-                let p_late = log_prefix
-                    .get(later_seq.0 as usize)
-                    .ok_or(AuditRefusal::PerceptOutOfBounds(*later_seq))?;
-
-                if Self::observed_closed_to_open(p_early, p_late, object_kind)
-                    && prop.predicate == ActionPredicate::Open
-                    && prop.polarity
-                {
-                    return Ok(AuditGrade::Sufficient);
-                }
-                if Self::observed_sealed_to_broken(p_early, p_late, object_kind)
-                    && prop.predicate == ActionPredicate::BreakSeal
-                    && prop.polarity
-                {
-                    return Ok(AuditGrade::Sufficient);
-                }
-                Err(AuditRefusal::InvalidDeduction(
-                    "percept pair does not entail claimed state transition",
-                ))
-            }
-            DeductionRule::TamperedSeal {
-                seal_seq,
-                reference_seq,
-            } => {
-                if prop.subject.is_some()
-                    || prop.predicate != ActionPredicate::BreakSeal
-                    || !prop.polarity
-                {
-                    return Err(AuditRefusal::InvalidDeduction(
-                        "TamperedSeal only licenses impersonal BreakSeal",
-                    ));
-                }
-                let p_seal = log_prefix
-                    .get(seal_seq.0 as usize)
-                    .ok_or(AuditRefusal::PerceptOutOfBounds(*seal_seq))?;
-                if Self::has_dubious_surface_seal(p_seal, memory) {
-                    return Ok(AuditGrade::Sufficient);
-                }
-                if let Some(ref_s) = reference_seq {
-                    let p_ref = log_prefix
-                        .get(ref_s.0 as usize)
-                        .ok_or(AuditRefusal::PerceptOutOfBounds(*ref_s))?;
-                    if Self::seal_marks_conflict(p_seal, p_ref) {
-                        return Ok(AuditGrade::Sufficient);
-                    }
-                }
-                Err(AuditRefusal::InvalidDeduction(
-                    "no physical seal conflict observed",
-                ))
-            }
-            DeductionRule::ExclusiveAccess {
-                earlier_seq,
-                later_seq,
-                lone_witness_seq,
-                suspect,
-                object_kind,
-            } => {
-                if !(earlier_seq.0 <= lone_witness_seq.0 && lone_witness_seq.0 <= later_seq.0) {
-                    return Err(AuditRefusal::InvalidDeduction(
-                        "lone_witness_seq outside state-change interval",
-                    ));
-                }
-                let mut anon_prop = prop.clone();
-                anon_prop.subject = None;
-                Self::verify_deduction(
-                    log_prefix,
-                    memory,
-                    &anon_prop,
-                    &DeductionRule::StateChangeBetween {
-                        earlier_seq: *earlier_seq,
-                        later_seq: *later_seq,
-                        object_kind,
-                    },
-                )?;
-                let p_lone = log_prefix
-                    .get(lone_witness_seq.0 as usize)
-                    .ok_or(AuditRefusal::PerceptOutOfBounds(*lone_witness_seq))?;
-                if let PerceptObservation::Visual { actors, .. } = &p_lone.observation {
-                    if actors.len() == 1 {
-                        let prob = memory.candidate_prob(
-                            MentionId {
-                                seq: *lone_witness_seq,
-                                cue_index: 0,
-                            },
-                            suspect,
-                        );
-                        if prop.subject == Some(LexicalEntity::PersonName(suspect))
-                            && prob >= TAU_CLEAR_ID
-                        {
-                            return Ok(AuditGrade::Sufficient);
-                        }
-                    }
-                }
-                Err(AuditRefusal::InvalidDeduction(
-                    "ExclusiveAccess requires a single clearly identified occupant",
-                ))
-            }
-        }
+        check_deduced_claim(log, &memory.endowment, proof, prop)
+            .map(|_| AuditGrade::Sufficient)
+            .map_err(|_| AuditRefusal::InvalidDeduction("proof does not derive this claim"))
     }
 
     fn verify_testimony_backing(
@@ -1052,8 +912,8 @@ impl EpistemicAuditor {
             EvidenceTerm::Eyewitness { seq } => {
                 Self::verify_eyewitness(log_prefix, memory, base, *seq).map(|_| ())
             }
-            EvidenceTerm::Deduced { rule } => {
-                Self::verify_deduction(log_prefix, memory, base, rule).map(|_| ())
+            EvidenceTerm::Deduced(proof) => {
+                Self::verify_deduction(log_prefix, memory, base, proof).map(|_| ())
             }
             EvidenceTerm::Testified { .. } => Self::verify_testimony_backing(
                 log_prefix,
@@ -1116,22 +976,6 @@ impl EpistemicAuditor {
         })
     }
 
-    fn primary_seq_of_evidence(ev: &EvidenceTerm) -> PerceptSeq {
-        match ev {
-            EvidenceTerm::Eyewitness { seq }
-            | EvidenceTerm::Testified { seq }
-            | EvidenceTerm::DubiousSurfaceFacet { seq } => *seq,
-            EvidenceTerm::Deduced { rule } => match rule {
-                DeductionRule::StateChangeBetween { later_seq, .. } => *later_seq,
-                DeductionRule::TamperedSeal { seal_seq, .. } => *seal_seq,
-                DeductionRule::ExclusiveAccess { later_seq, .. } => *later_seq,
-            },
-            EvidenceTerm::Discovery { new_evidence, .. } => {
-                Self::primary_seq_of_evidence(new_evidence)
-            }
-        }
-    }
-
     fn prior_percept_expected_opposite(
         percept: &InhabitantPercept,
         prop: &ClaimProposition,
@@ -1151,7 +995,12 @@ impl EpistemicAuditor {
         }
     }
 
-    fn has_dubious_surface_seal(percept: &InhabitantPercept, memory: &PrivateMemory) -> bool {
+    fn has_dubious_surface_seal(percept: &InhabitantPercept, memory: &PrivateMemory, prop: &ClaimProposition) -> bool {
+        let Some(LexicalEntity::ObjectKind(kind)) = prop.object else { return false };
+        if prop.predicate != ActionPredicate::SealIntact || !prop.polarity || prop.subject.is_some()
+            || prop.place.is_some() || prop.instrument.is_some() {
+            return false;
+        }
         let PerceptObservation::Visual { objects, .. } = &percept.observation else {
             return false;
         };
@@ -1164,75 +1013,8 @@ impl EpistemicAuditor {
                 }
                 _ => false,
             };
-            intact && (nicked || mark_mismatch)
+            o.apparent_kind == kind && o.mouth_open.is_some() && intact && (nicked || mark_mismatch)
         })
-    }
-
-    fn seal_marks_conflict(p_a: &InhabitantPercept, p_b: &InhabitantPercept) -> bool {
-        let mark_of = |p: &InhabitantPercept| -> Option<crate::ledger::DieMarkId> {
-            if let PerceptObservation::Visual { objects, .. } = &p.observation {
-                objects.iter().find_map(|o| match o.seal {
-                    Some(ObservedSealCue::IntactWax {
-                        resolved_mark: Some(m),
-                    }) => Some(m),
-                    _ => None,
-                })
-            } else {
-                None
-            }
-        };
-        match (mark_of(p_a), mark_of(p_b)) {
-            (Some(m1), Some(m2)) => m1 != m2,
-            _ => false,
-        }
-    }
-
-    fn observed_closed_to_open(
-        p_early: &InhabitantPercept,
-        p_late: &InhabitantPercept,
-        kind: &str,
-    ) -> bool {
-        let closed_before =
-            if let PerceptObservation::Visual { objects, .. } = &p_early.observation {
-                objects
-                    .iter()
-                    .any(|o| o.apparent_kind == kind && o.mouth_open == Some(false))
-            } else {
-                false
-            };
-        let open_after = if let PerceptObservation::Visual { objects, .. } = &p_late.observation {
-            objects
-                .iter()
-                .any(|o| o.apparent_kind == kind && o.mouth_open == Some(true))
-        } else {
-            false
-        };
-        closed_before && open_after
-    }
-
-    fn observed_sealed_to_broken(
-        p_early: &InhabitantPercept,
-        p_late: &InhabitantPercept,
-        kind: &str,
-    ) -> bool {
-        let intact_before =
-            if let PerceptObservation::Visual { objects, .. } = &p_early.observation {
-                objects.iter().any(|o| {
-                    o.apparent_kind == kind
-                        && matches!(o.seal, Some(ObservedSealCue::IntactWax { .. }))
-                })
-            } else {
-                false
-            };
-        let broken_after = if let PerceptObservation::Visual { objects, .. } = &p_late.observation {
-            objects.iter().any(|o| {
-                (o.apparent_kind == kind && matches!(o.seal, Some(ObservedSealCue::Unsealed)))
-                    || o.broken_remnant_mark.is_some()
-            })
-        } else {
-            false
-        };
-        intact_before && broken_after
     }
 
     fn object_known(
@@ -1417,6 +1199,93 @@ mod tests {
         AcquaintancePrior, DayPart, ObjectFacetCue, PitchRegister, PlaceCue, RelativeDirection,
         VisualActorCue, VoiceCue,
     };
+    use crate::calculus::{CueSelector, FacetAtom, RoomSurvey};
+
+    fn facet(kind: &'static str) -> ObjectFacetCue {
+        ObjectFacetCue { apparent_kind: kind, mouth_open: None, seal: None, cord_nicked: None, broken_remnant_mark: None, inscription_text: None }
+    }
+
+    fn scene(seq: u32, objects: Vec<ObjectFacetCue>) -> InhabitantPercept {
+        InhabitantPercept {
+            seq: PerceptSeq(seq), day_part: Some(DayPart::Morning),
+            place_cue: PlaceCue { archetype: "контора", indoor: true, light_level: 0.9 },
+            observation: PerceptObservation::Visual {
+                actors: vec![VisualActorCue::observe("Фёдор", "тулуп", "высокий", 0.99, false)],
+                objects, transition: VisualTransitionKind::StaticPresence, actor_cue_index: None,
+            },
+        }
+    }
+
+    #[test]
+    fn naming_an_unseen_opener_requires_every_portal_over_the_entire_window() {
+        use ProofTerm::*;
+        let log: Vec<_> = (0..3).map(|i| scene(i, vec![
+            ObjectFacetCue { mouth_open: Some(i == 2), ..facet("сундук") },
+            ObjectFacetCue { inscription_text: Some("7/4"), ..facet("door register") },
+            ObjectFacetCue { inscription_text: Some("3/1"), ..facet("shutter register") },
+        ])).collect();
+        let mut memory = PrivateMemory::from_percepts(&log, AcquaintancePrior::berezovka_defaults());
+        memory.endowment.rooms.insert("контора", RoomSurvey {
+            landmark: "сундук", fixtures: ["сундук"].into(),
+            portals: [("door","door register"), ("shutter","shutter register")].into(),
+            ..Default::default()
+        });
+        let leaf = |i, c| Box::new(PerceptLeaf(PerceptSeq(i), c));
+        let watch = |portal, end| CounterDelta { before: leaf(0, CueSelector::Counter(portal)), after: leaf(end, CueSelector::Counter(portal)) };
+        let lex = RussianLexicon::town_default();
+        let verify = |watches| EpistemicAuditor::verify_utterance(&log, &memory, &lex, DialectProfile::MoscowStandard, &ProposedUtterance {
+            act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
+            contour: IntonationContour::Ik1Declarative,
+            mode: UtteranceMode::Honest(EvidenceTerm::Deduced(SoundRoomExclusion {
+                exists: Box::new(EndpointStateChange {
+                    closed_proof: leaf(0, CueSelector::Facet("сундук", FacetAtom::MouthOpen(false))),
+                    open_proof: leaf(2, CueSelector::Facet("сундук", FacetAtom::MouthOpen(true))),
+                }), occupants: leaf(0, CueSelector::Occupants), localized_event: None,
+                suspect: "Фёдор", watches, eliminations: vec![],
+            })),
+        });
+        for insufficient in [vec![], vec![watch("door", 2)], vec![watch("door", 2), watch("shutter", 1)]] {
+            assert!(matches!(verify(insufficient), Err(AuditRefusal::InvalidDeduction(_))));
+        }
+        assert_eq!(verify(vec![watch("door", 2), watch("shutter", 2)]).unwrap().grade, AuditGrade::Sufficient);
+    }
+
+    #[test]
+    fn hearsay_mass_cannot_supply_unheard_place_or_instrument() {
+        let mut p = scene(0, vec![]);
+        let lex = RussianLexicon::town_default();
+        let claim = ClaimProposition::episode(Some("Фёдор"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true);
+        let rate = |log: &[InhabitantPercept], q: &ClaimProposition| EpistemicAuditor::verify_testimony_backing(
+            log, &PrivateMemory::new(vec![]), &lex, q, EvidentialSource::AnonymousReport, &EvidenceTerm::Testified { seq: PerceptSeq(0) });
+        let ear = |words| PerceptObservation::Speech {
+            voice: VoiceCue { register: PitchRegister::LowBass, spectral_brightness: 100, direction: RelativeDirection::SameRoom, snr_db: 26. },
+            co_visible_actor: None, lattice: synthesize_russian_lattice(words, DialectProfile::MoscowStandard, IntonationContour::Ik1Declarative, 26.),
+        };
+        p.observation = ear("Фёдор откры́л сунду́к");
+        assert!(rate(std::slice::from_ref(&p), &claim).is_ok());
+        let placed = ClaimProposition { place: Some(LexicalEntity::PlaceKind("лавка")), ..claim.clone() };
+        let tooled = ClaimProposition { instrument: Some(LexicalEntity::ObjectKind("ключ")), ..claim };
+        for q in [&placed, &tooled] {
+            assert!(matches!(rate(std::slice::from_ref(&p), q), Err(AuditRefusal::InsufficientTestimonyMass { .. })));
+        }
+        p.observation = ear("Фёдор откры́л сунду́к ключо́м");
+        assert!(rate(&[p], &tooled).is_ok());
+    }
+
+    #[test]
+    fn a_dubious_seal_only_qualifies_that_objects_sealed_appearance() {
+        let log = [scene(0, vec![ObjectFacetCue {
+            mouth_open: Some(false), seal: Some(ObservedSealCue::IntactWax { resolved_mark: None }), cord_nicked: Some(true), ..facet("сума")
+        }, facet("сундук")])];
+        let lex = RussianLexicon::town_default();
+        let mem = PrivateMemory::new(vec![]);
+        let check = |pred, object| EpistemicAuditor::verify_honest_assertion(&log, &mem, &lex,
+            &ClaimProposition::episode(None, pred, VerbalAspect::Perfective, Some(object), true),
+            EvidentialSource::Direct, EpistemicStance::Dubitative, &EvidenceTerm::DubiousSurfaceFacet { seq: PerceptSeq(0) });
+        assert!(check(ActionPredicate::SealIntact, "сума").is_ok());
+        assert!(check(ActionPredicate::SealIntact, "сундук").is_err());
+        assert!(check(ActionPredicate::Open, "сума").is_err());
+    }
 
     #[test]
     fn citable_second_reading_of_vykhodil_requires_its_own_warrant() {

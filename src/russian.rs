@@ -1055,7 +1055,7 @@ impl Default for RussianLexicon {
 impl RussianLexicon {
     /// Realize the slots using the same case and aspect entries that recognize speech.
     pub(crate) fn claim_words(&self, prop: &ClaimProposition) -> Option<String> {
-        self.clause_words(prop, false)
+        self.clause_words(prop, false, false)
     }
 
     pub(crate) fn question_words(
@@ -1064,7 +1064,7 @@ impl RussianLexicon {
         prop: &ClaimProposition,
     ) -> Option<String> {
         match kind {
-            QuestionKind::Who => self.clause_words(prop, true),
+            QuestionKind::Who => self.clause_words(prop, true, false),
             QuestionKind::HowKnow => Some(["отку́да", "зна́ешь"].join(" ")),
             QuestionKind::Where => {
                 Some(["где", self.entity_word(prop.object.as_ref()?, CASE_NOM)?].join(" "))
@@ -1074,13 +1074,13 @@ impl RussianLexicon {
         }
     }
 
-    fn clause_words(&self, prop: &ClaimProposition, who: bool) -> Option<String> {
+    fn clause_words(&self, prop: &ClaimProposition, who: bool, elide_subject: bool) -> Option<String> {
         let entity = |e: &LexicalEntity, case| self.entity_word(e, case);
         let mut words = Vec::new();
         if who {
             words.push("кто");
-        } else if let Some(actor) = &prop.subject {
-            words.push(entity(actor, CASE_NOM)?);
+        } else if !elide_subject {
+            if let Some(actor) = &prop.subject { words.push(entity(actor, CASE_NOM)?); }
         }
         let stative = prop.predicate == ActionPredicate::SealIntact;
         let impersonal = prop.subject.is_none() && !who;
@@ -1362,7 +1362,9 @@ impl RussianLexicon {
                     EpistemicStance::Dubitative => words.push("я́кобы"),
                     EpistemicStance::Vouch => {}
                 }
-                let body = self.claim_words(proposition)?;
+                let shared = matches!(source, EvidentialSource::NamedReport(n)
+                    if proposition.subject == Some(LexicalEntity::PersonName(n)));
+                let body = self.clause_words(proposition, false, shared)?;
                 words.push(&body);
                 Some(words.join(" "))
             }
@@ -1753,22 +1755,26 @@ fn interpret_tokens(
     let mut nom_acc_obj: Option<LexicalEntity> = None;
     let mut ins_obj: Option<LexicalEntity> = None;
     let mut place: Option<LexicalEntity> = None;
-    let mut saw_know = false;
     let mut saw_ignorance = false;
     let mut saw_accept = false;
     let mut saw_refuse = false;
 
-    for &idx in seq {
+    let mut tokens = seq.iter().copied().peekable();
+    while let Some(idx) = tokens.next() {
         match entries[idx].kind {
             LexTokenKind::Evidential(EvidentialMarker::Mol) => saw_mol = true,
             LexTokenKind::Evidential(EvidentialMarker::Govoryat) => saw_govoryat = true,
             LexTokenKind::Evidential(EvidentialMarker::Yakoby) => saw_yakoby = true,
             LexTokenKind::Evidential(EvidentialMarker::Okazyvaetsya) => saw_okazyvaetsya = true,
             LexTokenKind::Evidential(EvidentialMarker::Direct) => {}
+            LexTokenKind::Negation if tokens.peek().is_some_and(|&i| matches!(entries[i].kind, LexTokenKind::Know)) => {
+                tokens.next();
+                saw_ignorance = true;
+            }
             LexTokenKind::Negation => negated = true,
             LexTokenKind::PolarParticle => saw_li = true,
             LexTokenKind::Wh(q) => wh = Some(q),
-            LexTokenKind::Know => saw_know = true,
+            LexTokenKind::Know => {}
             LexTokenKind::IgnorancePhrase => saw_ignorance = true,
             LexTokenKind::AcceptWord => saw_accept = true,
             LexTokenKind::RefuseWord => saw_refuse = true,
@@ -1800,13 +1806,13 @@ fn interpret_tokens(
         }
     }
 
-    if saw_refuse {
+    if saw_refuse && verb.is_none() {
         return Some(ParsedSpeechAct::Refuse);
     }
     if saw_accept && verb.is_none() {
         return Some(ParsedSpeechAct::Accept);
     }
-    if saw_ignorance || (saw_know && negated && wh.is_none()) {
+    if saw_ignorance && verb.is_none() && wh.is_none() {
         return Some(ParsedSpeechAct::Evade);
     }
 
@@ -1830,6 +1836,8 @@ fn interpret_tokens(
         } else {
             (None, None)
         }
+    } else if saw_mol && nom_persons.len() == 1 {
+        (Some(nom_persons[0]), Some(nom_persons[0]))
     } else {
         (None, nom_persons.first().copied())
     };
@@ -1918,6 +1926,30 @@ fn interpret_tokens(
 mod tests {
     use super::*;
     use crate::phoneme::{BandAttenuation, PoeticFoot};
+
+    #[test]
+    fn ignorance_tokens_do_not_swallow_an_independent_assertion() {
+        let lex = RussianLexicon::town_default();
+        for text in ["погляди́м, Фёдор откры́л сунду́к", "не зна́ю, Фёдор откры́л сунду́к", "Фёдор откры́л сунду́к, не зна́ю"] {
+            let l = synthesize_russian_lattice(text, DialectProfile::MoscowStandard, IntonationContour::Ik1Declarative, 26.);
+            assert!(matches!(&lex.parse_lattice(&l, 1)[0].act, ParsedSpeechAct::Assert { proposition, .. }
+                if proposition.predicate == ActionPredicate::Open && proposition.polarity));
+        }
+    }
+
+    #[test]
+    fn mol_binds_the_source_without_repeating_a_shared_subject() {
+        let lex = RussianLexicon::town_default();
+        for (source, pred, obj, expected) in [
+            ("Фёдор", ActionPredicate::BreakSeal, "печать", "Фёдор мол лома́л печа́ть"),
+            ("Марфа", ActionPredicate::Open, "сундук", "Ма́рфа мол Фёдор открыва́л сунду́к")
+        ] {
+            let act = SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), pred, VerbalAspect::Imperfective, Some(obj), true), source: EvidentialSource::NamedReport(source), stance: EpistemicStance::Vouch };
+            assert_eq!(lex.wording(&act).as_deref(), Some(expected));
+            let l = synthesize_russian_lattice(expected, DialectProfile::MoscowStandard, IntonationContour::Ik1Declarative, 26.);
+            assert_eq!(lex.parse_lattice(&l, 1)[0].act, act.meaning().unwrap());
+        }
+    }
 
     #[test]
     fn ik1_statement_vs_ik3_question_on_identical_russian_words() {

@@ -510,7 +510,7 @@ impl TactileOutcome {
         }
     }
 
-    fn tag(self) -> u8 {
+    pub(crate) fn tag(self) -> u8 {
         match self {
             TactileOutcome::Moved => 1,
             TactileOutcome::Yielded => 2,
@@ -867,6 +867,8 @@ impl ResidentPerceptLog {
 pub struct ResidentEndowment {
     pub acquaintances: Vec<AcquaintancePrior>,
     pub places: Vec<&'static str>,
+    pub rooms: BTreeMap<&'static str, crate::calculus::RoomSurvey>,
+    pub casts: BTreeMap<(ActionPredicate, &'static str), crate::calculus::Cast>,
 }
 
 /// Familiar appearance and voice profile of a town resident.
@@ -1073,8 +1075,7 @@ fn voice_register_likelihood(prior_reg: PitchRegister, cue: &VoiceCue) -> f32 {
 pub struct PrivateMemory {
     /// Whose own episodes this resident has a private stake in concealing.
     pub protect_self: Option<&'static str>,
-    pub priors: Vec<AcquaintancePrior>,
-    pub known_places: Vec<&'static str>,
+    pub endowment: ResidentEndowment,
     official_seal_mark: Option<DieMarkId>,
     pub tracks: BTreeMap<MentionId, TrackHypothesis>,
     /// Maps canonical `apparent_kind` -> `(last_observed_seq, currently_expected_intact)`.
@@ -1090,8 +1091,7 @@ impl PrivateMemory {
     pub fn new(priors: Vec<AcquaintancePrior>) -> Self {
         Self {
             protect_self: None,
-            priors,
-            known_places: Vec::new(),
+            endowment: ResidentEndowment { acquaintances: priors, ..Default::default() },
             official_seal_mark: None,
             tracks: BTreeMap::new(),
             expected_intact_objects: BTreeMap::new(),
@@ -1110,8 +1110,8 @@ impl PrivateMemory {
     }
 
     pub fn from_endowment(percepts: &[InhabitantPercept], endowment: &ResidentEndowment) -> Self {
-        let mut mem = Self::new(endowment.acquaintances.clone());
-        mem.known_places.clone_from(&endowment.places);
+        let mut mem = Self::new(Vec::new());
+        mem.endowment = endowment.clone();
         for p in percepts {
             mem.ingest(p);
         }
@@ -1119,11 +1119,11 @@ impl PrivateMemory {
     }
 
     pub fn is_known_resident(&self, name: &str) -> bool {
-        self.priors.iter().any(|p| p.name == name)
+        self.endowment.acquaintances.iter().any(|p| p.name == name)
     }
 
     pub fn is_known_place(&self, archetype: &str) -> bool {
-        self.known_places.contains(&archetype)
+        self.endowment.places.contains(&archetype)
     }
 
     pub fn known_official_seal_mark(&self) -> Option<DieMarkId> {
@@ -1137,8 +1137,8 @@ impl PrivateMemory {
     }
 
     pub fn ingest(&mut self, percept: &InhabitantPercept) {
-        if !self.known_places.contains(&percept.place_cue.archetype) {
-            self.known_places.push(percept.place_cue.archetype);
+        if !self.endowment.places.contains(&percept.place_cue.archetype) {
+            self.endowment.places.push(percept.place_cue.archetype);
         }
         match &percept.observation {
             PerceptObservation::Visual {
@@ -1150,7 +1150,7 @@ impl PrivateMemory {
                         cue_index: idx as u16,
                     };
                     let hyp =
-                        TrackHypothesis::from_cues(mention, Some(actor_cue), None, &self.priors);
+                        TrackHypothesis::from_cues(mention, Some(actor_cue), None, &self.endowment.acquaintances);
                     self.tracks.insert(mention, hyp);
                 }
                 for obj in objects {
@@ -1175,7 +1175,7 @@ impl PrivateMemory {
                     mention,
                     co_visible_actor.as_ref(),
                     Some(voice),
-                    &self.priors,
+                    &self.endowment.acquaintances,
                 );
                 self.tracks.insert(mention, hyp);
             }

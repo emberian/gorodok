@@ -4,8 +4,9 @@
 //! oral verse drift between dialectal valleys, perceptual indistinguishability, and
 //! counterfactual witness erasure.
 
+use gorodok::calculus::{CueSelector, ProofTerm};
 use gorodok::epistemic::{
-    AuditGrade, AuditRefusal, DeductionRule, EvidenceTerm, LieEdit, LieMotive, LieSpec,
+    AuditGrade, AuditRefusal, EvidenceTerm, LieEdit, LieMotive, LieSpec,
     ProposedUtterance, SpeechActIntent, UtteranceMode, TAU_MOL_VOICE_ID,
 };
 use gorodok::ledger::{
@@ -1247,12 +1248,9 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
                     contour: IntonationContour::Ik1Declarative,
                     mode: UtteranceMode::Honest(EvidenceTerm::Discovery {
                         prior_seq: sofya_morning_bare_seq,
-                        new_evidence: Box::new(EvidenceTerm::Deduced {
-                            rule: DeductionRule::TamperedSeal {
-                                seal_seq: sofya_loupe_seq,
-                                reference_seq: Some(PerceptSeq(0)),
-                            },
-                        }),
+                        new_evidence: Box::new(EvidenceTerm::Deduced(ProofTerm::PerceptLeaf(
+                            sofya_loupe_seq, CueSelector::BrokenSealTrace("сума"),
+                        ))),
                     }),
                 },
             },

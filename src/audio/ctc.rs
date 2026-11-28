@@ -145,7 +145,9 @@ fn compose(tokens: &[String], runs: &[Run]) -> Vec<Spelling> {
             let affricate = match (p, s) {
                 (T, "s") => Some((Ts, Tj)),
                 (D, "z") => Some((Dz, Dj)),
-                (T, "ɕ" | "ʃ" | "ʂ") => Some((Ch, Tj)),
+                // A long fricative has its own spelling (e.g. /t ɕː/);
+                // do not consume its onset and leave a free length mark.
+                (T, "ɕ" | "ʃ" | "ʂ") if !runs.get(i + 1).is_some_and(|r| tokens[r.0] == "ː") => Some((Ch, Tj)),
                 (D, "ʑ" | "ʒ") => Some((Dzh, Dj)),
                 _ => None,
             };

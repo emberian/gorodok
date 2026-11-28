@@ -230,6 +230,7 @@ struct Run {
     lines: BTreeMap<(u64, ResidentId), Line>,
     detention: Option<(u64, &'static str)>,
     events: usize,
+    withheld: usize,
     errands: Vec<(&'static str, ObligationStatus)>,
 }
 
@@ -249,21 +250,9 @@ fn proof(term: &EvidenceTerm, world: &World, actor: ResidentId) -> String {
         EvidenceTerm::Eyewitness { seq } => format!("saw {}", origin(world, actor, *seq)),
         EvidenceTerm::Testified { seq } => format!("heard {}", origin(world, actor, *seq)),
         EvidenceTerm::DubiousSurfaceFacet { seq } => format!("inspected #{}", seq.0),
-        EvidenceTerm::Deduced {
-            rule:
-                DeductionRule::StateChangeBetween {
-                    earlier_seq,
-                    later_seq,
-                    object_kind,
-                },
-        } => format!(
-            "{object_kind} changed between #{} and #{}",
-            earlier_seq.0, later_seq.0
-        ),
-        EvidenceTerm::Deduced {
-            rule: DeductionRule::TamperedSeal { seal_seq, .. },
-        } => format!("inspected wax and cord #{}", seal_seq.0),
-        EvidenceTerm::Deduced { rule } => format!("{rule:?}"),
+        EvidenceTerm::Deduced(gorodok::calculus::ProofTerm::PerceptLeaf(seq, _)) =>
+            format!("inspected wax and cord #{}", seq.0),
+        EvidenceTerm::Deduced(proof) => format!("{proof:?}"),
         EvidenceTerm::Discovery {
             prior_seq,
             new_evidence,
@@ -287,6 +276,7 @@ fn simulate(detain: bool) -> Run {
         .collect();
     let mut lines = BTreeMap::new();
     let mut detention = None;
+    let mut withheld = 0;
     for step in 0..96 {
         let slot = step % 48;
         let time = step * 1_800_000;
@@ -379,20 +369,23 @@ fn simulate(detain: bool) -> Run {
                 }
                 _ => None,
             };
-            world
-                .commit(ScheduledInput::ResidentAction {
+            match world.commit(ScheduledInput::ResidentAction {
                     tick_ms: time + u64::from(actor.0),
                     actor,
                     verb,
-                })
-                .unwrap_or_else(|e| {
-                    panic!(
+                }) {
+                Ok(_) => {}
+                Err(EngineError::Epistemic(AuditRefusal::UnlicensedAmbiguousParse)) if evidence.is_some() => {
+                    withheld += 1;
+                    continue;
+                }
+                Err(e) => panic!(
                         "day {} {} {}: {e:?}",
                         step / 48 + 1,
                         clock(step),
                         world.residents[&actor].name
-                    )
-                });
+                    ),
+            }
             if let Some((mut words, why, mode)) = evidence {
                 let PhysicalEmission::Spoken { utterance, .. } =
                     &world.events.last().unwrap().emission
@@ -428,6 +421,7 @@ fn simulate(detain: bool) -> Run {
         lines,
         detention,
         events: world.events.len(),
+        withheld,
         errands: world
             .ledger
             .entries()
@@ -517,7 +511,8 @@ fn report(a: &Run, b: &Run) -> String {
     if let Some(clue) = morning_clue(a, b) {
         writeln!(out, "{clue}\n").unwrap();
     }
-    let inspection = |l: &Line| matches!(&l.mode,UtteranceMode::Honest(EvidenceTerm::Discovery{new_evidence,..}) if matches!(new_evidence.as_ref(),EvidenceTerm::Deduced{..}|EvidenceTerm::Eyewitness{..}));
+    writeln!(out, "The speaker gate withheld {} ambiguous performances in A and {} in B; none entered a listener's log.\n", a.withheld, b.withheld).unwrap();
+    let inspection = |l: &Line| matches!(&l.mode,UtteranceMode::Honest(EvidenceTerm::Discovery{new_evidence,..}) if matches!(new_evidence.as_ref(),EvidenceTerm::Deduced(_)|EvidenceTerm::Eyewitness{..}));
     let mut discoveries = BTreeSet::new();
     for (&(time, actor), line) in &a.lines {
         if !(60..78).contains(&time) || !inspection(line) || discoveries.contains(&actor) {

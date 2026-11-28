@@ -175,7 +175,7 @@ impl<P: CandidatePolicy> ResidentMind<P> {
         {
             if let Some(name) = face.recognized_name {
                 if !self.memory.is_known_resident(name) {
-                    self.memory.priors.push(AcquaintancePrior {
+                    self.memory.endowment.acquaintances.push(AcquaintancePrior {
                         name,
                         typical_coat: face.coat,
                         stature: face.stature,
@@ -424,16 +424,17 @@ impl<P: CandidatePolicy> ResidentMind<P> {
         };
         let proposal = match intent {
             Tell { claim, .. } => {
+                let protected = self.memory.protect_self == Some(self.name)
+                    && claim.polarity && claim.subject == Some(LexicalEntity::PersonName(self.name))
+                    && matches!(claim.object, Some(LexicalEntity::ObjectKind(k)) if interesting(claim.predicate, k));
+                if protected && self.trigger.is_none() { return None; }
                 let choices =
                     strongest_admissible_weakening(&self.log, &self.memory, &self.lexicon, &claim);
-                let cornered = self.trigger.is_some()
-                    && self.memory.protect_self.is_some()
-                    && claim.subject == Some(LexicalEntity::PersonName(self.name));
-                let denials=choices.iter().filter(|a|cornered && matches!(a,AdmissibleAlternative::Deliberate{spec,..} if spec.edit==LieEdit::FlipPolarity));
+                let denials=choices.iter().filter(|a|protected && matches!(a,AdmissibleAlternative::Deliberate{spec,..} if spec.edit==LieEdit::FlipPolarity && spec.motive==LieMotive::SelfProtection));
                 for a in denials.chain(
                     choices
                         .iter()
-                        .filter(|a| !matches!(a, AdmissibleAlternative::Deliberate { .. })),
+                        .filter(|a| !protected && !matches!(a, AdmissibleAlternative::Deliberate { .. })),
                 ) {
                     let proposal = a.proposal();
                     let Ok(auth) = EpistemicAuditor::verify_utterance(
@@ -706,10 +707,10 @@ impl ResidentMind<DutyPolicy> {
             .find(|p| p.id == id)
             .expect("Berezovka resident");
         let routine = routine(id);
-        let mut mem = PrivateMemory::new(vec![]);
-        mem.known_places = routine.stations.to_vec();
+        let mut mem = PrivateMemory::from_endowment(&[], &prof.endowment);
+        mem.endowment.places.extend_from_slice(&routine.stations);
         if id == RES_PYOTR {
-            mem.known_places
+            mem.endowment.places
                 .extend([CHAPEL_LETTER.destination, FERRY_MAIL.destination]);
         }
         if id == RES_FYODOR {
@@ -1068,7 +1069,7 @@ mod tests {
     #[test]
     fn an_external_policy_cannot_turn_an_attempt_into_a_result_or_force_an_unprompted_lie() {
         let mut w = build_berezovka_world();
-        let mut mem = PrivateMemory::new(vec![]);
+        let mut mem = w.build_private_memory(RES_NIKITA);
         mem.protect_self = Some("Никита");
         let claim = episode(ActionPredicate::Open, "сундук", Some("Никита"));
         let mut mind = ResidentMind::new(
@@ -1077,10 +1078,7 @@ mod tests {
             mem,
             Proposer(claim),
         );
-        assert!(matches!(
-            mind.step(w.visible_percepts(RES_NIKITA), 0),
-            Some(WorldVerb::Evade { .. })
-        ));
+        assert!(mind.step(w.visible_percepts(RES_NIKITA), 0).is_none());
         w.commit(ScheduledInput::ResidentAction {
             actor: RES_NIKITA,
             tick_ms: 1,
@@ -1090,20 +1088,18 @@ mod tests {
             },
         })
         .unwrap();
-        let Some(WorldVerb::Assert { proposal }) =
-            mind.step(&w.visible_percepts(RES_NIKITA)[mind.consumed()..], 1)
-        else {
-            panic!("expected a grounded assertion")
+        assert!(mind.step(&w.visible_percepts(RES_NIKITA)[mind.consumed()..], 1).is_none());
+        let q = synthesize_russian_lattice("кто откры́л сунду́к", DialectProfile::MoscowStandard, Ik2WhOrEmphasis, 26.);
+        w.hear_visitor(RES_NIKITA, q, VoiceCue { register: PitchRegister::Baritone, spectral_brightness: 120, direction: RelativeDirection::SameRoom, snr_db: 26. }).unwrap();
+        let turn = mind.step(&w.visible_percepts(RES_NIKITA)[mind.consumed()..], 2).unwrap();
+        let proposal = match turn {
+            WorldVerb::Assert { proposal } => {
+                assert!(matches!(&proposal.mode, UtteranceMode::Lie(LieSpec { edit: LieEdit::FlipPolarity, motive: LieMotive::SelfProtection, anchor: Some(_), .. })));
+                proposal
+            }
+            WorldVerb::Evade { proposal, .. } => proposal,
+            other => panic!("unexpected answer {other:?}"),
         };
-        assert!(matches!(
-            proposal.mode,
-            UtteranceMode::Honest(EvidenceTerm::Eyewitness { .. })
-        ));
-        let authorized = w
-            .verify_utterance_for_resident(RES_NIKITA, &proposal)
-            .unwrap();
-        assert!(
-            matches!(authorized.primary_act,Some(ParsedSpeechAct::Assert{proposition,..}) if proposition.aspect==VerbalAspect::Imperfective)
-        );
+        w.verify_utterance_for_resident(RES_NIKITA, &proposal).unwrap();
     }
 }
