@@ -335,7 +335,7 @@ impl EpistemicAuditor {
         prop: &ClaimProposition,
     ) -> Result<(), AuditRefusal> {
         if let Some(LexicalEntity::PersonName(name)) = prop.subject {
-            if !memory.is_known_resident(name) && !Self::person_mentioned_in_log(log_prefix, name) {
+            if !memory.is_known_resident(name) && !Self::person_mentioned_in_log(log_prefix, lexicon, name) {
                 return Err(AuditRefusal::OutsideEpistemicCone(name));
             }
         }
@@ -346,7 +346,7 @@ impl EpistemicAuditor {
                 }
             }
             if let Some(LexicalEntity::PersonName(name)) = ent {
-                if !memory.is_known_resident(name) && !Self::person_mentioned_in_log(log_prefix, name) {
+                if !memory.is_known_resident(name) && !Self::person_mentioned_in_log(log_prefix, lexicon, name) {
                     return Err(AuditRefusal::OutsideEpistemicCone(name));
                 }
             }
@@ -466,6 +466,36 @@ impl EpistemicAuditor {
         let percept = log_prefix
             .get(seq.0 as usize)
             .ok_or(AuditRefusal::PerceptOutOfBounds(seq))?;
+
+        if prop.predicate == ActionPredicate::See && prop.subject.is_none() {
+            if let Some(LexicalEntity::PersonName(name)) = prop.object {
+                let seen = match &percept.observation {
+                    PerceptObservation::Speech {
+                        voice,
+                        co_visible_actor: Some(face),
+                        ..
+                    } => {
+                        face.recognized_name == Some(name)
+                            && (prop.place.is_none()
+                                || (voice.direction == crate::percept::RelativeDirection::SameRoom
+                                    && prop.place
+                                        == Some(LexicalEntity::PlaceKind(
+                                            percept.place_cue.archetype,
+                                        ))))
+                    }
+                    PerceptObservation::Visual { actors, .. } => {
+                        prop.place.is_none()
+                            && actors.iter().any(|face| face.recognized_name == Some(name))
+                    }
+                    _ => false,
+                };
+                return if seen && prop.polarity && prop.instrument.is_none() {
+                    Ok(AuditGrade::Sufficient)
+                } else {
+                    Err(AuditRefusal::InvalidDeduction("no such located sighting"))
+                };
+            }
+        }
 
         let PerceptObservation::Visual {
             objects,
@@ -1026,7 +1056,7 @@ impl EpistemicAuditor {
         }
     }
 
-    pub(crate) fn has_dubious_surface_seal(percept: &InhabitantPercept, memory: &PrivateMemory) -> bool {
+    fn has_dubious_surface_seal(percept: &InhabitantPercept, memory: &PrivateMemory) -> bool {
         let PerceptObservation::Visual { objects, .. } = &percept.observation else {
             return false;
         };
@@ -1043,7 +1073,7 @@ impl EpistemicAuditor {
         })
     }
 
-    pub(crate) fn seal_marks_conflict(p_a: &InhabitantPercept, p_b: &InhabitantPercept) -> bool {
+    fn seal_marks_conflict(p_a: &InhabitantPercept, p_b: &InhabitantPercept) -> bool {
         let mark_of = |p: &InhabitantPercept| -> Option<crate::ledger::DieMarkId> {
             if let PerceptObservation::Visual { objects, .. } = &p.observation {
                 objects.iter().find_map(|o| match o.seal {
@@ -1168,10 +1198,20 @@ impl EpistemicAuditor {
         log_prefix.iter().any(|p| p.place_cue.archetype == want)
     }
 
-    fn person_mentioned_in_log(log_prefix: &[InhabitantPercept], want: &str) -> bool {
+    fn person_mentioned_in_log(log_prefix: &[InhabitantPercept], lexicon: &RussianLexicon, want: &str) -> bool {
         log_prefix.iter().any(|p| match &p.observation {
             PerceptObservation::Visual { actors, .. } => {
                 actors.iter().any(|a| a.recognized_name == Some(want))
+            }
+            PerceptObservation::Speech { lattice, .. } => {
+
+                lexicon.parse_distribution(lattice, 6).hypotheses.iter().filter(|h| {
+                    match &h.act {
+                        ParsedSpeechAct::Assert { proposition: p, .. } | ParsedSpeechAct::Ask { focus: Some(p), .. } =>
+                            [&p.subject, &p.object].iter().any(|e| matches!(e.as_ref(), Some(LexicalEntity::PersonName(n)) if *n == want)),
+                        _ => false,
+                    }
+                }).map(|h| h.posterior).sum::<f32>() >= TAU_HEAR
             }
             _ => false,
         })
