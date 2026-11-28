@@ -1,0 +1,19 @@
+Заимка: seeds 1..=200, 8 days each
+Census {
+    deeds: 2171,
+    utterances: 10369,
+    refused: 1,
+    lies: 171,
+    vouched: 7277,
+    vouched_false: 0,
+    hearsay: 1586,
+    hearsay_false: 0,
+    doubted: 0,
+    doubted_false: 0,
+    caught_by_own_eyes: 131,
+    caught_by_testimony: 0,
+    accused_wrongly: 0,
+    misheard_by_noise: 0,
+    misheard_by_dialect: 0,
+    mutated_chains: 0,
+}

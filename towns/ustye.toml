@@ -1,0 +1,417 @@
+# Устье: a fishing village at a river mouth. Everything the kernel knows about this
+# place is in this file: the words, the geography, what can be done to what, and who
+# lives here. Nothing here says what will happen.
+#
+# Every word a resident can say must be a single prosodic word (a preposition joins
+# its noun). Stress is marked with U+0301 after the stressed vowel; ё is always stressed.
+
+[town]
+name = "Устье"
+dayparts = [
+  { id = "night",   word = "но́чью",    light = 0.03 },
+  { id = "morning", word = "с утра́",   light = 0.80 },
+  { id = "day",     word = "днём",     light = 1.00 },
+  { id = "evening", word = "ввечеру́",  light = 0.30 },
+]
+recognize_light = 0.25
+see_light = 0.08
+implausible = 0.05
+voice_db = 30.0
+talk_rounds = 3
+
+[words]
+i = "я"
+says = "говори́т"
+they_say = "говоря́т"
+allegedly = "я́кобы"
+who = "кто"
+where = "где"
+dunno = "не зна́ю"
+again = "повтори́"
+today = "сего́дня"
+yesterday = "вчера́"
+be = { m = "был", f = "была́", pl = "бы́ли" }
+# Literary stress is «не́ был, не́ были»; the transcriber only knows «не» as a proclitic.
+be_neg = { m = "не был", f = "не была́", pl = "не бы́ли" }
+lie = { m = "врал", f = "врала́", pl = "вра́ли" }
+
+# ---- places -------------------------------------------------------------------
+
+[[place]]
+id = "river"
+nom = "река́"
+loc = "на реке́"
+indoor = false
+noise_db = 42.0
+
+[[place]]
+id = "bank"
+nom = "бе́рег"
+loc = "на берегу́"
+indoor = false
+noise_db = 36.0
+
+[[place]]
+id = "meadow"
+nom = "луг"
+loc = "на лугу́"
+indoor = false
+noise_db = 32.0
+
+[[place]]
+id = "bath"
+nom = "ба́ня"
+loc = "в ба́не"
+indoor = true
+noise_db = 30.0
+lamp = 0.3
+
+[[place]]
+id = "shop"
+nom = "ла́вка"
+loc = "в ла́вке"
+indoor = true
+noise_db = 34.0
+lamp = 0.6
+
+[[place]]
+id = "church"
+nom = "це́рковь"
+loc = "у це́ркви"
+indoor = false
+noise_db = 30.0
+
+[[place]]
+id = "fyodors"
+nom = "Фёдоров двор"
+loc = "у Фёдора"
+indoor = true
+noise_db = 28.0
+lamp = 0.5
+
+[[place]]
+id = "kolyas"
+nom = "Ко́лин двор"
+loc = "у Ко́ли"
+indoor = true
+noise_db = 28.0
+lamp = 0.5
+
+[[place]]
+id = "marfas"
+nom = "Ма́рфин двор"
+loc = "у Ма́рфы"
+indoor = true
+noise_db = 28.0
+lamp = 0.5
+
+# Sound carries along a link with the stated loss; `sight` is how clearly one end
+# shows the other (0: not at all).
+[[link]]
+a = "river"
+b = "bank"
+loss_db = 6.0
+sight = 0.85
+
+[[link]]
+a = "bank"
+b = "meadow"
+loss_db = 14.0
+sight = 0.5
+
+[[link]]
+a = "bank"
+b = "bath"
+loss_db = 16.0
+
+[[link]]
+a = "fyodors"
+b = "kolyas"
+loss_db = 20.0
+
+[[link]]
+a = "shop"
+b = "church"
+loss_db = 12.0
+sight = 0.5
+
+# ---- things -------------------------------------------------------------------
+
+[[kind]]
+id = "net"
+nom = "сеть"
+gen = "се́ти"
+
+[[kind]]
+id = "trap"
+nom = "ве́рша"
+acc = "ве́ршу"
+gen = "ве́рши"
+
+[[kind]]
+id = "barrel"
+nom = "бо́чка"
+acc = "бо́чку"
+gen = "бо́чки"
+
+[[kind]]
+id = "bin"
+nom = "ларь"
+gen = "ларя́"
+
+[[kind]]
+id = "grass"
+nom = "трава́"
+acc = "траву́"
+gen = "травы́"
+
+[[quantity]]
+id = "fish"
+nom = "ры́ба"
+acc = "ры́бу"
+
+[[quantity]]
+id = "salt"
+nom = "соль"
+
+[[quantity]]
+id = "fire"
+nom = "ого́нь"
+
+[[thing]]
+id = "fyodors_net"
+kind = "net"
+at = "river"
+owner = "fyodor"
+holds = { fish = 3 }
+gains = { fish = 0.3 }
+room = 6
+
+[[thing]]
+id = "tolyas_trap"
+kind = "trap"
+at = "bank"
+owner = "tolya"
+holds = { fish = 1 }
+gains = { fish = 0.25 }
+room = 3
+
+[[thing]]
+id = "fyodors_barrel"
+kind = "barrel"
+at = "fyodors"
+owner = "fyodor"
+holds = { fish = 2 }
+
+[[thing]]
+id = "kolyas_barrel"
+kind = "barrel"
+at = "kolyas"
+owner = "kolya"
+holds = { fish = 1 }
+
+[[thing]]
+id = "marfas_barrel"
+kind = "barrel"
+at = "marfas"
+owner = "marfa"
+holds = { fish = 2 }
+
+[[thing]]
+id = "salt_bin"
+kind = "bin"
+at = "shop"
+owner = "ulya"
+holds = { salt = 20 }
+
+[[thing]]
+id = "meadow_grass"
+kind = "grass"
+at = "meadow"
+holds = { fire = 0 }
+
+# ---- what can be done ---------------------------------------------------------
+
+[[action]]
+id = "take"
+verb = { ipf = { m = "брал", f = "брала́", pl = "бра́ли" }, pf = { m = "взял", f = "взяла́", pl = "взя́ли" } }
+object = "fish"
+oblique = { prep = "из", case = "gen", kinds = ["net", "trap", "barrel"] }
+needs = [{ of = "thing", quantity = "fish", min = 1 }]
+moves = [{ quantity = "fish", from = "thing", to = "actor", n = 1 }]
+urges = [{ weight = 1.0, whose = "own" }, { weight = 0.8, trait = "greed", whose = "others" }]
+scandal = 1.0
+shame = "others"
+
+[[action]]
+id = "put"
+verb = { ipf = { m = "клал", f = "кла́ла", pl = "кла́ли" }, pf = { m = "положи́л", f = "положи́ла", pl = "положи́ли" } }
+object = "fish"
+oblique = { prep = "в", case = "acc", kinds = ["barrel"] }
+needs = [{ of = "actor", quantity = "fish", min = 1 }]
+moves = [{ quantity = "fish", from = "actor", to = "thing", n = 1 }]
+urges = [{ weight = 0.8, whose = "own" }]
+
+[[action]]
+id = "pour"
+verb = { ipf = { m = "насыпа́л", f = "насыпа́ла", pl = "насыпа́ли" }, pf = { m = "насы́пал", f = "насы́пала", pl = "насы́пали" } }
+object = "salt"
+oblique = { prep = "из", case = "gen", kinds = ["bin"] }
+needs = [{ of = "thing", quantity = "salt", min = 1 }]
+moves = [{ quantity = "salt", from = "thing", to = "actor", n = 1 }]
+urges = [{ weight = 0.2, whose = "own" }, { weight = 0.3, trait = "greed", whose = "others" }]
+scandal = 0.8
+shame = "others"
+
+[[action]]
+id = "burn"
+verb = { ipf = { m = "пали́л", f = "пали́ла", pl = "пали́ли" }, pf = { m = "запали́л", f = "запали́ла", pl = "запали́ли" } }
+object_kinds = ["grass"]
+needs = [{ of = "thing", quantity = "fire", max = 0 }]
+moves = [{ quantity = "fire", to = "thing", n = 1 }]
+urges = [{ weight = 0.5, trait = "idle" }]
+news = 0.5
+
+[[action]]
+id = "douse"
+verb = { ipf = { m = "полива́л", f = "полива́ла", pl = "полива́ли" }, pf = { m = "поли́л", f = "полила́", pl = "поли́ли" } }
+object_kinds = ["grass"]
+needs = [{ of = "thing", quantity = "fire", min = 1 }]
+moves = [{ quantity = "fire", from = "thing", n = 1 }]
+urges = [{ weight = 0.9, trait = "care" }]
+news = 0.4
+
+[[weather]]
+id = "rain"
+ipf = "дожди́ло"
+start = 0.12
+stop = 0.30
+noise_db = 16.0
+
+# ---- who lives here -----------------------------------------------------------
+# `dialect` is how a person speaks; `knows_dialects` are other ways of speaking they
+# have lived among long enough to follow. Traits weigh urges; `honesty` is the chance
+# of a true answer to a question about something one is ashamed of.
+
+[[resident]]
+id = "fyodor"
+nom = "Фёдор"
+acc = "Фёдора"
+sex = "m"
+dialect = "north"
+knows_dialects = ["south"]
+traits = { honesty = 0.95, greed = 0.02, talk = 0.6, care = 0.5, idle = 0.1 }
+[resident.routine]
+night = { fyodors = 1.0 }
+morning = { river = 3.0, bank = 1.0 }
+day = { fyodors = 1.0, shop = 1.0, river = 1.0 }
+evening = { fyodors = 2.0, church = 1.0, bank = 1.0 }
+
+[[resident]]
+id = "nina"
+nom = "Ни́на"
+acc = "Ни́ну"
+sex = "f"
+dialect = "north"
+traits = { honesty = 0.95, greed = 0.02, talk = 0.7, care = 0.7, idle = 0.2 }
+[resident.routine]
+night = { fyodors = 1.0 }
+morning = { fyodors = 2.0, shop = 1.0 }
+day = { meadow = 2.0, bank = 1.0 }
+evening = { fyodors = 2.0, bank = 1.0 }
+
+[[resident]]
+id = "kolya"
+nom = "Ко́ля"
+acc = "Ко́лю"
+sex = "m"
+dialect = "north"
+traits = { honesty = 0.05, greed = 0.9, talk = 0.5, caution = 0.6, care = 0.2, idle = 0.5 }
+[resident.routine]
+night = { kolyas = 4.0, river = 1.0 }
+morning = { bank = 1.0, kolyas = 1.0, river = 1.0 }
+day = { meadow = 1.0, shop = 1.0, bank = 1.0 }
+evening = { river = 2.0, kolyas = 1.0, bank = 1.0 }
+
+[[resident]]
+id = "dunya"
+nom = "Ду́ня"
+acc = "Ду́ню"
+sex = "f"
+dialect = "north"
+knows_dialects = ["south"]
+traits = { honesty = 0.9, greed = 0.05, talk = 0.7, care = 0.8, idle = 0.2 }
+[resident.routine]
+night = { kolyas = 1.0 }
+morning = { kolyas = 1.0, bank = 1.0 }
+day = { meadow = 1.0, shop = 1.0, kolyas = 1.0 }
+evening = { kolyas = 3.0, bank = 1.0 }
+
+[[resident]]
+id = "marfa"
+nom = "Ма́рфа"
+acc = "Ма́рфу"
+sex = "f"
+dialect = "north"
+traits = { honesty = 0.9, greed = 0.05, talk = 0.95, care = 0.4, idle = 0.3 }
+[resident.routine]
+night = { marfas = 1.0 }
+morning = { bank = 2.0, shop = 1.0 }
+day = { shop = 1.0, church = 1.0, meadow = 1.0 }
+evening = { bank = 3.0, marfas = 1.0 }
+
+[[resident]]
+id = "ulya"
+nom = "У́ля"
+acc = "У́лю"
+sex = "f"
+dialect = "south"
+knows_dialects = ["north"]
+traits = { honesty = 0.9, greed = 0.05, talk = 0.8, care = 0.5, idle = 0.2 }
+[resident.routine]
+night = { marfas = 1.0 }
+morning = { shop = 1.0 }
+day = { shop = 3.0, church = 1.0 }
+evening = { shop = 1.0, bank = 1.0, marfas = 1.0 }
+
+[[resident]]
+id = "pavel"
+nom = "Па́вел"
+acc = "Па́вла"
+sex = "m"
+dialect = "north"
+knows_dialects = ["south", "moscow"]
+traits = { honesty = 1.0, greed = 0.0, talk = 0.6, care = 0.9, idle = 0.1 }
+[resident.routine]
+night = { church = 1.0 }
+morning = { church = 2.0, shop = 1.0 }
+day = { church = 1.0, meadow = 1.0, bank = 1.0 }
+evening = { church = 2.0, bank = 1.0 }
+
+[[resident]]
+id = "tolya"
+nom = "То́ля"
+acc = "То́лю"
+sex = "m"
+dialect = "north"
+traits = { honesty = 0.95, greed = 0.05, talk = 0.5, care = 0.5, idle = 0.4 }
+[resident.routine]
+night = { marfas = 1.0 }
+morning = { bank = 3.0, river = 1.0 }
+day = { bank = 1.0, meadow = 1.0, marfas = 1.0 }
+evening = { marfas = 2.0, bank = 1.0, river = 1.0 }
+
+# The new teacher, a month from Moscow. Nobody here has learned his way of speaking
+# yet except the priest, and he has not learned theirs.
+[[resident]]
+id = "lev"
+nom = "Лев"
+acc = "Льва"
+sex = "m"
+dialect = "moscow"
+traits = { honesty = 0.95, greed = 0.02, talk = 0.9, care = 0.6, idle = 0.4 }
+[resident.routine]
+night = { church = 1.0 }
+morning = { church = 1.0, shop = 1.0, bank = 1.0 }
+day = { meadow = 2.0, shop = 1.0, bank = 1.0 }
+evening = { meadow = 1.0, bank = 2.0, church = 1.0 }

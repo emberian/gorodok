@@ -9,6 +9,10 @@ license = "MIT OR Apache-2.0"
 name = "gorodok"
 path = "src/bin/gorodok.rs"
 
+[[bin]]
+name = "gorodok-town"
+path = "src/bin/town.rs"
+
 [dependencies]
 blake3 = "1"
 borsh = { version = "1", features = ["derive"] }
@@ -16,6 +20,8 @@ hound = "3.5"
 realfft = "3"
 rubato = "0.16"
 rustfst = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
 
 [dev-dependencies]
 proptest = "1"

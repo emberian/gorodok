@@ -4,6 +4,7 @@
 pub mod audio;
 pub mod epistemic;
 pub mod hash;
+pub mod kernel;
 pub mod ledger;
 pub mod mind;
 pub mod percept;

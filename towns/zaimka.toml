@@ -1,0 +1,148 @@
+# Заимка: a forest clearing with hives. A second town, with nothing in common with
+# Устье but the kernel: other places, other things, other deeds, other people.
+
+[town]
+name = "Заимка"
+dayparts = [
+  { id = "night", word = "но́чью", light = 0.02 },
+  { id = "day",   word = "днём",  light = 1.00 },
+  { id = "dusk",  word = "ввечеру́", light = 0.28 },
+]
+recognize_light = 0.25
+see_light = 0.08
+implausible = 0.05
+voice_db = 30.0
+talk_rounds = 2
+
+[words]
+i = "я"
+says = "говори́т"
+they_say = "говоря́т"
+allegedly = "я́кобы"
+who = "кто"
+where = "где"
+dunno = "не зна́ю"
+again = "повтори́"
+today = "сего́дня"
+yesterday = "вчера́"
+be = { m = "был", f = "была́", pl = "бы́ли" }
+be_neg = { m = "не был", f = "не была́", pl = "не бы́ли" }
+lie = { m = "врал", f = "врала́", pl = "вра́ли" }
+
+[[place]]
+id = "apiary"
+nom = "па́сека"
+loc = "на па́секе"
+indoor = false
+noise_db = 33.0
+
+[[place]]
+id = "hut"
+nom = "изба́"
+loc = "в избе́"
+indoor = true
+noise_db = 28.0
+lamp = 0.4
+
+[[place]]
+id = "spring"
+nom = "ключ"
+loc = "у ключа́"
+indoor = false
+noise_db = 38.0
+
+[[link]]
+a = "apiary"
+b = "hut"
+loss_db = 18.0
+
+[[link]]
+a = "apiary"
+b = "spring"
+loss_db = 10.0
+sight = 0.6
+
+[[kind]]
+id = "hive"
+nom = "у́лей"
+gen = "у́лья"
+
+[[kind]]
+id = "tub"
+nom = "ка́дка"
+acc = "ка́дку"
+gen = "ка́дки"
+
+[[quantity]]
+id = "honey"
+nom = "мёд"
+
+[[thing]]
+id = "old_hive"
+kind = "hive"
+at = "apiary"
+owner = "savva"
+holds = { honey = 5 }
+
+[[thing]]
+id = "honey_tub"
+kind = "tub"
+at = "hut"
+owner = "savva"
+holds = { honey = 2 }
+
+[[action]]
+id = "draw"
+verb = { ipf = { m = "тяну́л", f = "тяну́ла", pl = "тяну́ли" }, pf = { m = "вы́нул", f = "вы́нула", pl = "вы́нули" } }
+object = "honey"
+oblique = { prep = "из", case = "gen", kinds = ["hive", "tub"] }
+needs = [{ of = "thing", quantity = "honey", min = 1 }]
+moves = [{ quantity = "honey", from = "thing", to = "actor", n = 1 }]
+urges = [{ weight = 0.4, whose = "own" }, { weight = 0.9, trait = "sweet_tooth", whose = "others" }]
+scandal = 1.0
+shame = "others"
+
+[[action]]
+id = "store"
+verb = { ipf = { m = "лил", f = "лила́", pl = "ли́ли" }, pf = { m = "слил", f = "слила́", pl = "сли́ли" } }
+object = "honey"
+oblique = { prep = "в", case = "acc", kinds = ["tub"] }
+needs = [{ of = "actor", quantity = "honey", min = 1 }]
+moves = [{ quantity = "honey", from = "actor", to = "thing", n = 1 }]
+urges = [{ weight = 0.9, whose = "own" }]
+
+[[resident]]
+id = "savva"
+nom = "Са́вва"
+acc = "Са́вву"
+sex = "m"
+dialect = "north"
+traits = { honesty = 1.0, talk = 0.7 }
+[resident.routine]
+night = { hut = 1.0 }
+day = { apiary = 2.0, spring = 1.0 }
+dusk = { hut = 2.0, apiary = 1.0 }
+
+[[resident]]
+id = "luka"
+nom = "Лука́"
+acc = "Луку́"
+sex = "m"
+dialect = "north"
+traits = { honesty = 0.1, sweet_tooth = 0.9, caution = 0.8, talk = 0.5 }
+[resident.routine]
+night = { hut = 1.0 }
+day = { spring = 2.0, apiary = 1.0 }
+dusk = { apiary = 2.0, hut = 1.0 }
+
+[[resident]]
+id = "vera"
+nom = "Ве́ра"
+acc = "Ве́ру"
+sex = "f"
+dialect = "north"
+traits = { honesty = 0.95, talk = 0.9 }
+[resident.routine]
+night = { hut = 1.0 }
+day = { spring = 1.0, apiary = 1.0, hut = 1.0 }
+dusk = { spring = 2.0, hut = 1.0 }

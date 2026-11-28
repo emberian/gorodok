@@ -1,0 +1,19 @@
+Устье: seeds 1..=200, 8 days each
+Census {
+    deeds: 7952,
+    utterances: 65578,
+    refused: 0,
+    lies: 231,
+    vouched: 19312,
+    vouched_false: 0,
+    hearsay: 37908,
+    hearsay_false: 988,
+    doubted: 576,
+    doubted_false: 258,
+    caught_by_own_eyes: 169,
+    caught_by_testimony: 4,
+    accused_wrongly: 0,
+    misheard_by_noise: 80,
+    misheard_by_dialect: 588,
+    mutated_chains: 199,
+}
