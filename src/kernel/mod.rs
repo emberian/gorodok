@@ -44,19 +44,24 @@ impl Frame {
     /// A completed deed entails the attempt; a named actor entails "somebody".
     /// Under negation both directions flip.
     pub fn entails(&self, other: &Frame) -> bool {
-        if self.pred != other.pred || self.positive != other.positive {
-            return false;
+        // The seven slots the old engine also has go through the one relation that
+        // is checked against the Lean table (`crate::weakening`, `Gorodok.Lexicon`).
+        fn slots(f: &Frame) -> crate::weakening::Slots<'_, Sym, Sym> {
+            crate::weakening::Slots {
+                subject: f.subj.as_ref(),
+                predicate: &f.pred,
+                perfective: f.aspect == VerbalAspect::Perfective,
+                object: f.obj.as_ref(),
+                instrument: f.obl.as_ref(),
+                place: f.place.as_ref(),
+                positive: f.positive,
+            }
         }
-        let (strong, weak) = if self.positive { (self, other) } else { (other, self) };
-        fn covers<T: PartialEq>(strong: Option<T>, weak: Option<T>) -> bool {
-            weak.is_none() || weak == strong
-        }
-        covers(strong.subj, weak.subj)
-            && covers(strong.obj, weak.obj)
-            && covers(strong.obl, weak.obl)
-            && covers(strong.place, weak.place)
-            && covers(strong.when, weak.when)
-            && (strong.aspect == weak.aspect || strong.aspect == VerbalAspect::Perfective)
+        // The date is an eighth slot and obeys the same rule: leaving it out says less
+        // when affirming and more when denying.
+        let (specific, general) = if self.positive { (self, other) } else { (other, self) };
+        crate::weakening::entails(&slots(self), &slots(other))
+            && (general.when.is_none() || general.when == specific.when)
     }
 }
 

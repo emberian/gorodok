@@ -293,7 +293,7 @@ impl<P: CandidatePolicy> ResidentMind<P> {
                     .hypotheses
                     .into_iter()
                     .next()
-                    .filter(|h| h.posterior >= TAU_HEAR)
+                    .filter(crate::hearing::understood)
                 {
                     match &h.act {
                         ParsedSpeechAct::Assert { proposition, .. } => {

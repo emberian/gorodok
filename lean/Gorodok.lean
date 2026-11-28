@@ -1,4 +1,5 @@
 import Gorodok.Mutations
+import Gorodok.WeakeningFixture
 
 open Gorodok
 
@@ -86,9 +87,17 @@ open Gorodok
 #guard_msgs in
 #print axioms honest_chain_non_escalation
 
-/-- info: 'Gorodok.lie_isolated_to_commitment' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Gorodok.lieCites_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms lie_isolated_to_commitment
+#print axioms lieCites_log
+
+/-- info: 'Gorodok.escalation_traces_to_a_logged_lie' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms escalation_traces_to_a_logged_lie
+
+/-- info: 'Gorodok.physical_positive_true' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms physical_positive_true
 
 /-- info: 'Gorodok.send_clean' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -98,9 +107,9 @@ open Gorodok
 #guard_msgs in
 #print axioms replay_clean
 
-/-- info: 'Gorodok.composed_warrant_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Gorodok.honest_replay_warrant_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms composed_warrant_bound
+#print axioms honest_replay_warrant_bound
 
 /-- info: 'Gorodok.physical_channel_lr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -121,3 +130,35 @@ open Gorodok
 /-- info: 'Gorodok.Pooling.individual_audit_escalates_pooled_weakening' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Pooling.individual_audit_escalates_pooled_weakening
+
+/-- info: 'Gorodok.blurred_eye_bounds_every_decision' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms blurred_eye_bounds_every_decision
+
+/-- info: 'Gorodok.Lexicon.Entails.sound' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Lexicon.Entails.sound
+
+/-- info: 'Gorodok.Lexicon.consequences_entails' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Lexicon.consequences_entails
+
+/-- info: 'Gorodok.Lexicon.entails_mem_consequences' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms Lexicon.entails_mem_consequences
+
+/-- info: 'Gorodok.Lexicon.honest_chain_non_escalation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lexicon.honest_chain_non_escalation
+
+/-- info: 'Gorodok.Lexicon.honest_grounded_chain_is_true' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Lexicon.honest_grounded_chain_is_true
+
+/-- info: 'Gorodok.Dist.mass_pair_le_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Dist.mass_pair_le_one
+
+/-- info: 'Gorodok.Dist.majority_is_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Dist.majority_is_unique

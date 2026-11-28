@@ -916,6 +916,23 @@ pub enum SpeechActIntent {
 }
 
 impl ClaimProposition {
+    pub fn slots(&self) -> crate::weakening::Slots<'_, ActionPredicate, LexicalEntity> {
+        crate::weakening::Slots {
+            subject: self.subject.as_ref(),
+            predicate: &self.predicate,
+            perfective: self.aspect == VerbalAspect::Perfective,
+            object: self.object.as_ref(),
+            instrument: self.instrument.as_ref(),
+            place: self.place.as_ref(),
+            positive: self.polarity,
+        }
+    }
+
+    /// `weaker` is true whenever `self` is.
+    pub fn entails(&self, weaker: &Self) -> bool {
+        crate::weakening::entails(&self.slots(), &weaker.slots())
+    }
+
     pub fn episode(
         subject: Option<&'static str>,
         predicate: ActionPredicate,

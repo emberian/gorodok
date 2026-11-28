@@ -48,11 +48,13 @@ inductive Depth where
 def Depth.rank : Depth → Nat
   | .direct => 0 | .namedReport => 1 | .anonymousReport => 2 | .dubitative => 3
 
+/-- Only words heard from the witness can be repeated under the witness's name.
+    A report that was already a report when it arrived is repeated as 'говорят'. -/
 def Depth.relay (d : Depth) (identified : Bool) : Depth :=
   match d with
   | .dubitative => .dubitative
-  | .anonymousReport => .anonymousReport
-  | _ => if identified then .namedReport else .anonymousReport
+  | .direct => if identified then .namedReport else .anonymousReport
+  | _ => .anonymousReport
 
 structure Reading (PropSym : Type) where
   fact : PropSym
@@ -74,6 +76,9 @@ structure Channel (PropSym Wave Lat : Type) where
   Realize : RowStochastic (Claim PropSym) Wave
   AcousticZipa : RowStochastic Wave Lat
   Parse : RowStochastic Lat (ParsedClaim PropSym)
+  /-- A further cut that speaker and listeners of this channel share. The town
+      uses one half (`Dist.majority_is_unique`); the theorems hold for any. -/
+  cut : Rat := 0
 
 def Channel.receive (c : Channel P W L) := Dist.comp c.Realize c.AcousticZipa
 def Channel.speech (c : Channel P W L) := Dist.comp c.receive c.Parse
@@ -160,12 +165,14 @@ theorem mem_targets_of_positive [DecidableEq P] (sem : Weakening P)
   rw [Dist.expect_const] at upper
   exact (Rat.lt_iff_le_and_not_ge.mp pos).2 upper
 
-/-- Calibrate silence against the same pooled events and depth policy used in speech. -/
+/-- Calibrate silence against the same pooled events and depth policy used in speech,
+    and never go below the channel's shared cut. -/
 def tauHear [DecidableEq P] (sem : Weakening P) (c : Channel P W L) : Rat :=
   let noise := (Dist.comp c.AcousticZipa c.Parse) c.silence
-  (targets sem noise).foldr (fun q acc => max (entailedMass sem noise q) acc) 0
+  (targets sem noise).foldr (fun q acc => max (entailedMass sem noise q) acc) c.cut
 
-private def reaches (threshold mass : Rat) : Bool := decide (0 < mass ∧ threshold ≤ mass)
+/-- A reading is heard only if it carries strictly more than the room's own noise does. -/
+private def reaches (threshold mass : Rat) : Bool := decide (0 < mass ∧ threshold < mass)
 
 def citable [DecidableEq P] (sem : Weakening P) (c : Channel P W L) (l : L) (q : Reading P) :=
   reaches (tauHear sem c) (entailedMass sem (c.Parse l) q)
@@ -210,11 +217,14 @@ structure Hop (Resident P W L : Type) where
 inductive Evidence (Resident P W L : Type) where
   | seen (owner : Resident) (facts : List P)
   | hear (sender : Evidence Resident P W L) (hop : Hop Resident P W L) (lieReceipt : Option Nat)
+  /-- The gate refused the sender's utterance: the listener heard nothing, and knows it. -/
+  | refused (sender : Evidence Resident P W L) (listener : Resident)
   | pool (left right : Evidence Resident P W L)
 
 def Evidence.owner : Evidence R P W L → R
   | .seen r _ => r
   | .hear _ h _ => h.listener
+  | .refused _ l => l
   | .pool a _ => a.owner
 
 def directBook [DecidableEq P] (sem : Weakening P) (facts : List P) : Book P := fun f _ =>
@@ -230,11 +240,13 @@ def Hop.credit [DecidableEq P] (h : Hop R P W L) (sem : Weakening P) (amount : R
 def Evidence.licensed [DecidableEq P] (sem : Weakening P) : Evidence R P W L → Book P
   | .seen _ fs => directBook sem fs
   | .hear _ h _ => h.credit sem h.utterance.strength
+  | .refused .. => fun _ _ => 0
   | .pool a b => poolBook (a.licensed sem) (b.licensed sem)
 
 def Evidence.physical [DecidableEq P] (sem : Weakening P) : Evidence R P W L → Book P
   | .seen _ fs => directBook sem fs
   | .hear s h _ => h.credit sem (s.physical sem h.reading.fact h.reading.depth)
+  | .refused .. => fun _ _ => 0
   | .pool a b => poolBook (a.physical sem) (b.physical sem)
 
 abbrev Gate (P W L : Type) := Channel P W L → Book P → Claim P → Bool
@@ -243,6 +255,7 @@ def Admitted [DecidableEq P] (sem : Weakening P) (gate : Gate P W L) : Evidence 
   | .seen .. => True
   | .hear s h receipt => Admitted sem gate s ∧ h.lattice ∈ (h.channel.receive h.utterance).support ∧
       (receipt.isSome = true ∨ gate h.channel (s.licensed sem) h.utterance = true)
+  | .refused s _ => Admitted sem gate s
   | .pool a b => a.owner = b.owner ∧ Admitted sem gate a ∧ Admitted sem gate b
 
 structure LoggedLie (Resident : Type) where
@@ -254,7 +267,24 @@ def Evidence.auditLog : Evidence R P W L → List (LoggedLie R)
   | .seen .. => []
   | .hear s _ none => s.auditLog
   | .hear s _ (some id) => ⟨s.owner, id⟩ :: s.auditLog
+  | .refused s _ => s.auditLog
   | .pool a b => a.auditLog ++ b.auditLog
+
+/-- Each logged lie with the reading its listener took from it. The logged
+    resident is the owner of the sending evidence: the one who spoke ungated. -/
+def Evidence.lieCites : Evidence R P W L → List (LoggedLie R × Reading P)
+  | .seen .. => []
+  | .hear s _ none => s.lieCites
+  | .hear s h (some id) => (⟨s.owner, id⟩, h.reading) :: s.lieCites
+  | .refused s _ => s.lieCites
+  | .pool a b => a.lieCites ++ b.lieCites
+
+/-- Every `seen` leaf holds only facts that satisfy `T`. -/
+def Evidence.Grounded (T : P → Prop) : Evidence R P W L → Prop
+  | .seen _ fs => ∀ f ∈ fs, T f
+  | .hear s _ _ => s.Grounded T
+  | .refused s _ => s.Grounded T
+  | .pool a b => a.Grounded T ∧ b.Grounded T
 
 variable [DecidableEq P] (sem : Weakening P)
 
@@ -263,6 +293,7 @@ theorem honest_chain_non_escalation (e : Evidence R P W L)
     e.licensed sem p d ≤ e.physical sem p d := by
   induction e generalizing p d with
   | seen => exact Rat.le_refl
+  | refused => exact Rat.le_refl
   | pool a b ha hb =>
     obtain ⟨_, aok, bok⟩ := ok
     obtain ⟨al, bl⟩ := List.append_eq_nil_iff.mp honest
@@ -284,13 +315,93 @@ theorem honest_chain_non_escalation (e : Evidence R P W L)
           (entailedMass_nonneg ..)
       · exact Rat.le_refl
 
-theorem lie_isolated_to_commitment (e : Evidence R P W L) (ok : Admitted sem (auditAllCitable sem) e)
-    (p : P) (d : Depth) (excess : e.physical sem p d < e.licensed sem p d) :
-    ∃ receipt : LoggedLie R, receipt ∈ e.auditLog := by
-  cases h : e.auditLog with
-  | nil => exact False.elim ((Rat.lt_iff_le_and_not_ge.mp excess).2
-      (honest_chain_non_escalation sem e ok h p d))
-  | cons x xs => exact ⟨x, by simp⟩
+omit [DecidableEq P] in
+theorem lieCites_log (e : Evidence R P W L) : e.lieCites.map Prod.fst = e.auditLog := by
+  induction e with
+  | seen => rfl
+  | refused s l ih => exact ih
+  | pool a b ha hb => simp [Evidence.lieCites, Evidence.auditLog, ha, hb]
+  | hear s h receipt ih => cases receipt <;> simp [Evidence.lieCites, Evidence.auditLog, ih]
+
+/-- Any excess of licensed over physical confidence, at any fact and depth and
+    after any number of gated relays, is at a consequence of a reading that
+    some listener took from a logged lie. Nothing else in the book is inflated. -/
+theorem escalation_traces_to_a_logged_lie (e : Evidence R P W L)
+    (ok : Admitted sem (auditAllCitable sem) e) (p : P) (d : Depth)
+    (excess : e.physical sem p d < e.licensed sem p d) :
+    ∃ entry ∈ e.lieCites, p ∈ sem.consequences entry.2.fact := by
+  induction e generalizing p d with
+  | seen => exact absurd Rat.le_refl (Rat.lt_iff_le_and_not_ge.mp excess).2
+  | refused => exact absurd Rat.le_refl (Rat.lt_iff_le_and_not_ge.mp excess).2
+  | pool a b ha hb =>
+    obtain ⟨_, aok, bok⟩ := ok
+    have side : a.physical sem p d < a.licensed sem p d ∨ b.physical sem p d < b.licensed sem p d := by
+      change max _ _ < max _ _ at excess
+      grind
+    rcases side with h | h
+    · obtain ⟨x, hx, hp⟩ := ha aok p d h
+      exact ⟨x, List.mem_append_left _ hx, hp⟩
+    · obtain ⟨x, hx, hp⟩ := hb bok p d h
+      exact ⟨x, List.mem_append_right _ hx, hp⟩
+  | hear s h receipt ih =>
+    obtain ⟨sok, hl, gate⟩ := ok
+    unfold Evidence.licensed Evidence.physical Hop.credit at excess
+    split at excess
+    · rename_i hit
+      cases receipt with
+      | some id => exact ⟨(⟨s.owner, id⟩, h.reading), by simp [Evidence.lieCites], hit.1⟩
+      | none =>
+        rcases gate with logged | gate
+        · contradiction
+        have backing := (auditAllCitable_iff ..).mp gate h.lattice hl h.reading hit.2.2
+        have up : s.physical sem h.reading.fact h.reading.depth <
+            s.licensed sem h.reading.fact h.reading.depth := by
+          apply Classical.byContradiction
+          intro no
+          exact (Rat.lt_iff_le_and_not_ge.mp excess).2
+            (Rat.mul_le_mul_of_nonneg_right (Rat.le_trans backing (Rat.not_lt.mp no))
+              (entailedMass_nonneg ..))
+        obtain ⟨x, hx, hp⟩ := ih sok _ _ up
+        exact ⟨x, hx, sem.trans hp hit.1⟩
+    · exact absurd Rat.le_refl (Rat.lt_iff_le_and_not_ge.mp excess).2
+
+/-- If the seen facts satisfy a predicate that consequences preserve, every fact
+    with positive physical confidence satisfies it too. Mishearing cannot break
+    this: a hop gives credit only at consequences of the reading it cites, in
+    proportion to the sender's own physical confidence in that reading. -/
+theorem physical_positive_true (T : P → Prop)
+    (closed : ∀ {p q : P}, q ∈ sem.consequences p → T p → T q)
+    (e : Evidence R P W L) (grounded : e.Grounded T) (p : P) (d : Depth)
+    (pos : 0 < e.physical sem p d) : T p := by
+  induction e generalizing p d with
+  | seen r fs =>
+    unfold Evidence.physical directBook at pos
+    split at pos
+    · rename_i h
+      obtain ⟨x, hx, hc⟩ := List.any_eq_true.mp h
+      exact closed (by simpa using hc) (grounded x hx)
+    · exact absurd Rat.le_refl (Rat.lt_iff_le_and_not_ge.mp pos).2
+  | refused => exact absurd Rat.le_refl (Rat.lt_iff_le_and_not_ge.mp pos).2
+  | pool a b ha hb =>
+    have side : 0 < a.physical sem p d ∨ 0 < b.physical sem p d := by
+      change 0 < max _ _ at pos
+      grind
+    rcases side with h | h
+    · exact ha grounded.1 p d h
+    · exact hb grounded.2 p d h
+  | hear s h receipt ih =>
+    unfold Evidence.physical Hop.credit at pos
+    split at pos
+    · rename_i hit
+      have amount : 0 < s.physical sem h.reading.fact h.reading.depth := by
+        apply Classical.byContradiction
+        intro no
+        have := Rat.mul_le_mul_of_nonneg_right (Rat.not_lt.mp no)
+          (entailedMass_nonneg sem (h.channel.Parse h.lattice) h.reading)
+        rw [Rat.zero_mul] at this
+        exact (Rat.lt_iff_le_and_not_ge.mp pos).2 this
+      exact closed hit.1 (ih grounded _ _ amount)
+    · exact absurd Rat.le_refl (Rat.lt_iff_le_and_not_ge.mp pos).2
 
 structure Send (Resident P W L : Type) where
   channel : Channel P W L
@@ -304,7 +415,7 @@ def send (s : Send R P W L) (e : Evidence R P W L) : Dist (Evidence R P W L) :=
   if auditAllCitable sem s.channel (e.licensed sem) u then
     (s.channel.receive u).map fun l =>
       .hear e ⟨s.channel, u, s.listener, s.identified, l, s.cite l⟩ none
-  else .pure (.seen s.listener [])
+  else .pure (.refused e s.listener)
 
 def replay : List (Send R P W L) → RowStochastic (Evidence R P W L) (Evidence R P W L)
   | [], e => .pure e
@@ -323,7 +434,10 @@ theorem send_clean (s : Send R P W L) (e : Evidence R P W L) (he : Clean sem e) 
     simp only [Dist.support, List.mem_singleton] at h
     subst t
     exact ⟨⟨he.1, hl, Or.inr gate⟩, he.2⟩
-  · simp [Dist.support, Clean, Admitted, Evidence.auditLog]
+  · intro t ht
+    simp only [Dist.support, List.mem_singleton] at ht
+    subst t
+    exact ⟨he.1, he.2⟩
 
 theorem replay_clean (steps : List (Send R P W L)) (e : Evidence R P W L) (he : Clean sem e) :
     ∀ t ∈ (replay sem steps e).support, Clean sem t := by
@@ -339,7 +453,8 @@ variable (s : SensoryProjection R World Stimulus Percept) (facts : Percept → L
 def experiment (r : R) (steps : List (Send R P W L)) : RowStochastic World (Evidence R P W L) :=
   Dist.comp (observeKernel s r) (fun x => replay sem steps (.seen r (facts x)))
 
-theorem composed_warrant_bound (r : R) (w : World) (steps : List (Send R P W L)) (p : P) (d : Depth) :
+/-- Quantifies over gated sends only: `send` never writes a lie receipt. -/
+theorem honest_replay_warrant_bound (r : R) (w : World) (steps : List (Send R P W L)) (p : P) (d : Depth) :
     (experiment sem s facts r steps w).expect (fun t => t.licensed sem p d) ≤
     (experiment sem s facts r steps w).expect (fun t => t.physical sem p d) := by
   apply Dist.expect_mono_on

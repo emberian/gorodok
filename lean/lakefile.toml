@@ -4,3 +4,7 @@ defaultTargets = ["Gorodok"]
 
 [[lean_lib]]
 name = "Gorodok"
+
+[[lean_exe]]
+name = "weakening-table"
+root = "EmitWeakeningTable"

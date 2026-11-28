@@ -61,6 +61,14 @@ theorem worldInjectedSealMark_leaks (r : Bool) (e : ResidentEndowment Bool) :
   exact (by decide +kernel : (0 : Rat) ≠ 1) bad
 
 
+/-- An eye that takes one thing for the other a quarter of the time. Unlike
+    `sensor`, which either shows the stimulus or nothing, no percept here
+    settles which world it came from, so the likelihood ratio is finite. -/
+def blurred (s : Bool) : Dist Bool :=
+  .mix ⟨3/4, 1/4, by decide +kernel, by decide +kernel, by decide +kernel⟩ (.pure s) (.pure (!s))
+
+def blurTown : SensoryProjection Unit Bool Bool Bool := ⟨fun _ w => some w, fun _ => blurred, false⟩
+
 inductive Waveform where
   | silence | firstStress | lastStress
   deriving DecidableEq
@@ -125,6 +133,19 @@ theorem top1_only_audit_escalates_unbacked_claim :
   unfold lockReceipt NoEscalationAt
   simp only [Admitted, castleEvidence]
   decide +kernel
+
+/-- `listener_decision_dpi` with its hypothesis discharged: through the blurred eye,
+    no decision taken after any gated relays is more than three times as likely
+    in the castle world as in the lock world. -/
+theorem blurred_eye_bounds_every_decision (steps : List (Send Unit Fact Waveform Lattice))
+    (decision : Evidence Unit Fact Waveform Lattice → Bool) :
+    let facts : Bool → List Fact := fun b => if b then [.castle] else [.lock]
+    ((Dist.pure true).bind (experiment exactFacts blurTown facts () steps)).expect
+        (fun e => if decision e then 1 else 0) ≤
+    3 * ((Dist.pure false).bind (experiment exactFacts blurTown facts () steps)).expect
+        (fun e => if decision e then 1 else 0) :=
+  listener_decision_dpi exactFacts blurTown _ () (.pure true) (.pure false) steps 3
+    (fun x => by cases x <;> decide +kernel) decision
 
 /-- Switch only the gate in the zero-lie implication tested above. -/
 def passes (gate : Gate Fact Waveform Lattice) : Bool :=
@@ -241,7 +262,7 @@ def auditIndividual [DecidableEq P] (sem : Weakening P) (c : Channel P W L) (s :
     let row := c.Parse l
     row.support.all fun
       | .unresolved => true
-      | .assertion q => decide (row.mass (.assertion q) < tauHear sem c) ||
+      | .assertion q => decide (row.mass (.assertion q) ≤ tauHear sem c) ||
           decide (Warrant s q u.strength)
 
 def speaker : Evidence Nat Frame (Array Int16) Bool := .seen 105 [anchor]
@@ -283,6 +304,12 @@ example : Admitted semantics (auditAllCitable semantics) keyReceipt ∧
     keyReceipt.physical semantics weak .namedReport = 1/2 := by
   simp only [keyReceipt, Admitted]
   decide +kernel
+
+-- At the town's cut of one half the pooled weakening is no longer citable,
+-- and the two gates agree on this row.
+private def majorityChannel : Channel Frame (Array Int16) Bool := {channel with cut := 1/2}
+#guard tauHear semantics majorityChannel == 1/2
+#guard auditAllCitable semantics majorityChannel (speaker.licensed semantics) message
 
 -- Pool spurious silence readings under the same weakening policy as speech.
 private def pooledSilence : Channel Frame (Array Int16) Bool := {channel with
