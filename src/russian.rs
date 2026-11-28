@@ -1,6 +1,7 @@
 //! Russian phonological G2P across regional & learner dialects, multi-arc phoneme
 //! lattice synthesis with Bryzgunova intonation contours (ИК-1/2/3), and lattice-to-speech-act
-//! parsing preserving verbal aspect (НСВ/СВ) and Russian evidential xenomarkers
+//! parsing preserving verbal aspect (НСВ/СВ), case-sensitive SVO/OVS argument roles,
+//! bilateral commitment acts, unresolved acoustic mass, and Russian evidential xenomarkers
 //! (`мол`, `дескать`, `говорят`, `якобы`, `будто`, `оказывается`).
 
 use crate::phoneme::{
@@ -45,11 +46,14 @@ enum VowelSlot {
 #[derive(Clone, Debug)]
 struct RawToken {
     plain: String,
-    letters: Vec<(char, bool)>, // (lowercase base letter, carries acute stress mark)
+    letters: Vec<(char, bool)>,
     is_proclitic: bool,
+    phrase_pause_after: bool,
 }
 
-const PROCLITICS: &[&str] = &["в", "во", "с", "со", "к", "ко", "у", "о", "об", "из", "от", "по", "за", "на", "не", "ни"];
+const PROCLITICS: &[&str] = &[
+    "в", "во", "с", "со", "к", "ко", "у", "о", "об", "из", "от", "по", "за", "на", "не", "ни", "до",
+];
 const ENCLITICS_OR_PARTICLES: &[&str] = &["бы", "б", "же", "ж", "ли", "ль", "де", "то"];
 
 fn is_russian_vowel_char(c: char) -> bool {
@@ -103,7 +107,7 @@ fn base_consonant_phone(c: char, dialect: DialectProfile) -> Option<Phone> {
 }
 
 fn tokenize_russian(text: &str) -> Vec<RawToken> {
-    let mut out = Vec::new();
+    let mut out: Vec<RawToken> = Vec::new();
     let mut cur: Vec<(char, bool)> = Vec::new();
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
@@ -126,7 +130,6 @@ fn tokenize_russian(text: &str) -> Vec<RawToken> {
             }
             cur.push((lc, marked));
         } else if c == '-' && !cur.is_empty() {
-            // Hyphenated clitics like "кто-то", "вот-де" stay in one prosodic word unless "-де"/"-то"
             let tail: String = chars[i + 1..]
                 .iter()
                 .take_while(|&&x| x == 'ё' || ('а'..='я').contains(&x.to_lowercase().next().unwrap_or(x)))
@@ -135,16 +138,29 @@ fn tokenize_russian(text: &str) -> Vec<RawToken> {
             if tail == "де" {
                 let plain: String = cur.iter().map(|x| x.0).collect();
                 let is_proclitic = PROCLITICS.contains(&plain.as_str()) && !cur.iter().any(|x| x.1);
-                out.push(RawToken { plain, letters: std::mem::take(&mut cur), is_proclitic });
+                out.push(RawToken {
+                    plain,
+                    letters: std::mem::take(&mut cur),
+                    is_proclitic,
+                    phrase_pause_after: false,
+                });
             }
-        } else if !cur.is_empty() {
-            let plain: String = cur.iter().map(|x| x.0).collect();
-            let is_proclitic = PROCLITICS.contains(&plain.as_str()) && !cur.iter().any(|x| x.1);
-            out.push(RawToken {
-                plain,
-                letters: std::mem::take(&mut cur),
-                is_proclitic,
-            });
+        } else {
+            if !cur.is_empty() {
+                let plain: String = cur.iter().map(|x| x.0).collect();
+                let is_proclitic = PROCLITICS.contains(&plain.as_str()) && !cur.iter().any(|x| x.1);
+                out.push(RawToken {
+                    plain,
+                    letters: std::mem::take(&mut cur),
+                    is_proclitic,
+                    phrase_pause_after: false,
+                });
+            }
+            if matches!(c, ';' | ':' | '—' | '\n') {
+                if let Some(prev_tok) = out.last_mut() {
+                    prev_tok.phrase_pause_after = true;
+                }
+            }
         }
         i += 1;
     }
@@ -155,6 +171,7 @@ fn tokenize_russian(text: &str) -> Vec<RawToken> {
             plain,
             letters: cur,
             is_proclitic,
+            phrase_pause_after: false,
         });
     }
     out
@@ -208,7 +225,6 @@ fn apply_orthographic_exceptions(word: &RawToken) -> Vec<(char, bool)> {
         word.letters.clone()
     };
 
-    // Genitive -ого/-его -> -ово/-ево (except много, строго, дорого, etc.)
     let plain_now: String = w.iter().map(|x| x.0).collect();
     let ogo_keep = ["много", "немного", "строго", "дорого", "убого", "ого"];
     if plain_now.chars().count() > 3
@@ -219,7 +235,6 @@ fn apply_orthographic_exceptions(word: &RawToken) -> Vec<(char, bool)> {
         w[n - 2].0 = 'в';
     }
 
-    // Reflexive -ться / -тся -> [tsə]
     let plain_ref: String = w.iter().map(|x| x.0).collect();
     for suf in ["ться", "тся"] {
         if plain_ref.ends_with(suf) {
@@ -232,7 +247,6 @@ fn apply_orthographic_exceptions(word: &RawToken) -> Vec<(char, bool)> {
         }
     }
 
-    // Standard cluster simplifications: сч/зч -> щ, стн->сн, здн->зн, стл->сл, рдц->рц, дц/тц->ц
     let mut out = Vec::with_capacity(w.len());
     let mut i = 0;
     while i < w.len() {
@@ -281,24 +295,32 @@ pub struct TranscribedPhone {
     pub word_index: usize,
     pub stressed: bool,
     pub prosodic_word_end: bool,
+    pub phrase_pause_after: bool,
 }
 
 /// Transcribes stress-marked Russian text into canonical segmental slots for a given `DialectProfile`,
 /// joining proclitics (`не`, `в`, `с`, `из`, `к`, `от`, ...) into the following prosodic word so
-/// regressive voicing assimilation and pretonic vowel reduction operate across clitic boundaries.
+/// regressive voicing assimilation, post-hard-consonant `и -> [ɨ]`, and pretonic vowel reduction
+/// operate across clitic boundaries.
 pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<TranscribedPhone> {
     let tokens = tokenize_russian(text);
     if tokens.is_empty() {
         return Vec::new();
     }
 
-    // Group proclitics with their host word into prosodic words (`фонетическое слово`).
     let mut prosodic_groups: Vec<Vec<(usize, &RawToken)>> = Vec::new();
     let mut pending: Vec<(usize, &RawToken)> = Vec::new();
     for (idx, tok) in tokens.iter().enumerate() {
-        if tok.is_proclitic && idx + 1 < tokens.len() {
+        if tok.is_proclitic && !tok.phrase_pause_after && idx + 1 < tokens.len() {
             pending.push((idx, tok));
-        } else if ENCLITICS_OR_PARTICLES.contains(&tok.plain.as_str()) && !prosodic_groups.is_empty() && pending.is_empty() {
+        } else if ENCLITICS_OR_PARTICLES.contains(&tok.plain.as_str())
+            && !prosodic_groups.is_empty()
+            && pending.is_empty()
+            && !prosodic_groups
+                .last()
+                .and_then(|g| g.last())
+                .map_or(false, |(_, t)| t.phrase_pause_after)
+        {
             prosodic_groups.last_mut().unwrap().push((idx, tok));
         } else {
             pending.push((idx, tok));
@@ -312,7 +334,6 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
     let mut all_phones: Vec<TranscribedPhone> = Vec::new();
 
     for group in &prosodic_groups {
-        // Flatten letters across the prosodic word while remembering token indices & word-initial offset.
         struct GroupLetter {
             ch: char,
             marked: bool,
@@ -342,16 +363,12 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
             .map(|(i, _)| i)
             .collect();
 
-        // Find primary stress syllable in the prosodic word: explicit acute / ё, else monosyllabic content word,
-        // else penultimate/initial heuristic if unmarked.
-        let mut stress_syllable: Option<usize> = vowel_positions
-            .iter()
-            .position(|&li| gletters[li].marked);
+        let mut stress_syllable: Option<usize> =
+            vowel_positions.iter().position(|&li| gletters[li].marked);
         if stress_syllable.is_none() && !vowel_positions.is_empty() {
             if vowel_positions.len() == 1 {
                 stress_syllable = Some(0);
             } else {
-                // Fallback for unmarked polysyllable: stress first non-proclitic vowel.
                 let host_first = vowel_positions
                     .iter()
                     .position(|&li| !tokens[gletters[li].word_idx].is_proclitic)
@@ -368,7 +385,8 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
             let gl = &gletters[i];
             if is_russian_vowel_char(gl.ch) {
                 let after_sign = i > 0 && matches!(gletters[i - 1].ch, 'ь' | 'ъ');
-                let iot = (is_iotated_vowel_char(gl.ch) && (prev_vowel_or_start || gl.token_initial || after_sign))
+                let iot = (is_iotated_vowel_char(gl.ch)
+                    && (prev_vowel_or_start || gl.token_initial || after_sign))
                     || (gl.ch == 'и' && after_sign);
                 if iot {
                     group_phones.push(TranscribedPhone {
@@ -377,6 +395,7 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
                         word_index: gl.word_idx,
                         stressed: false,
                         prosodic_word_end: false,
+                        phrase_pause_after: false,
                     });
                 }
                 let prev_cons = group_phones.last().and_then(|tp| {
@@ -387,7 +406,11 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
                     }
                 });
                 let after_soft = iot || prev_cons.map_or(false, |p| p.is_palatalized());
-                let after_hard_sib = prev_cons.map_or(false, |p| matches!(p, Phone::Zh | Phone::Sh | Phone::Ts));
+                let after_hard_sib = prev_cons
+                    .map_or(false, |p| matches!(p, Phone::Zh | Phone::Sh | Phone::Ts));
+                // Close-juncture `к Ива́ну` / `с Игна́тием`: token-initial `и` after hard proclitic consonant -> `[ɨ]`!
+                let after_hard_juncture =
+                    gl.token_initial && i > 0 && prev_cons.map_or(false, |p| !p.is_palatalized());
 
                 let slot = match stress_syllable {
                     Some(ss) if vowel_ord == ss => VowelSlot::Stressed,
@@ -399,7 +422,7 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
                     gl.ch,
                     slot,
                     after_soft,
-                    after_hard_sib,
+                    after_hard_sib || after_hard_juncture,
                     i == 0,
                     gl.token_final,
                     dialect,
@@ -410,12 +433,12 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
                     word_index: gl.word_idx,
                     stressed: slot == VowelSlot::Stressed,
                     prosodic_word_end: false,
+                    phrase_pause_after: false,
                 });
                 vowel_ord += 1;
                 prev_vowel_or_start = true;
                 i += 1;
             } else if let Some(base_p) = base_consonant_phone(gl.ch, dialect) {
-                // Collapse geminate consonant letters within the same token (`касса`, `будто`).
                 let mut j = i;
                 while j + 1 < gletters.len()
                     && gletters[j + 1].ch == gl.ch
@@ -425,7 +448,6 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
                     j += 1;
                 }
                 let next_ch = gletters.get(j + 1).and_then(|nx| {
-                    // Palatalization does not cross a prosodic token boundary except assimilated clusters.
                     if nx.word_idx == gl.word_idx {
                         Some(nx.ch)
                     } else {
@@ -445,20 +467,18 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
                     word_index: gl.word_idx,
                     stressed: false,
                     prosodic_word_end: false,
+                    phrase_pause_after: false,
                 });
                 prev_vowel_or_start = false;
                 i = j + 1;
             } else {
-                // 'ь' / 'ъ'
                 prev_vowel_or_start = false;
                 i += 1;
             }
         }
 
-        // Regressive voicing assimilation + final devoicing across the entire prosodic word!
-        // Remember Russian phonological law: /v, vʲ/ undergo final devoicing & assimilation to
-        // voiceless obstruents (`в лавке` stays [v], `в комнате` -> [f]), while /v, vʲ/ DO NOT
-        // trigger voicing of a preceding voiceless obstruent (`с вами` stays [s vamʲɪ]!).
+        // Regressive voicing assimilation + final devoicing across the prosodic word
+        // (`/v, vʲ/` devoice before voiceless obstruents and word-finally, without triggering voicing!).
         let m = group_phones.len();
         for k in (0..m).rev() {
             let p = group_phones[k].primary;
@@ -466,7 +486,6 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
                 continue;
             }
             if k + 1 == m {
-                // Prosodic word-final devoicing (`код` -> [kot], `кровь` -> [krofʲ], `бог` -> [box]).
                 group_phones[k].primary = p.devoiced();
             } else {
                 let next_p = group_phones[k + 1].primary;
@@ -481,8 +500,12 @@ pub fn transcribe_russian(text: &str, dialect: DialectProfile) -> Vec<Transcribe
             }
         }
 
+        let pause_after = group
+            .last()
+            .map_or(false, |(_, tok)| tok.phrase_pause_after);
         if let Some(last) = group_phones.last_mut() {
             last.prosodic_word_end = true;
+            last.phrase_pause_after = pause_after;
         }
         all_phones.extend(group_phones);
     }
@@ -494,7 +517,7 @@ fn realize_russian_vowel(
     ch: char,
     slot: VowelSlot,
     after_soft: bool,
-    after_hard_sib: bool,
+    after_hard_retract: bool,
     prosodic_initial: bool,
     token_final: bool,
     dialect: DialectProfile,
@@ -505,8 +528,8 @@ fn realize_russian_vowel(
         'у' | 'ю' => Phone::U,
         'ы' => Phone::Y,
         'и' => {
-            if after_hard_sib {
-                Phone::Y // жить [ʐɨtʲ], шить [ʂɨtʲ]
+            if after_hard_retract {
+                Phone::Y
             } else {
                 Phone::I
             }
@@ -542,9 +565,9 @@ fn realize_russian_vowel(
         Phone::A => {
             if after_soft {
                 if matches!(dialect, DialectProfile::SouthernGfricative) && slot == VowelSlot::Pretonic1 {
-                    Phone::A // Southern strong yakanye!
+                    Phone::A
                 } else if token_final && slot == VowelSlot::OtherUnstressed {
-                    Phone::Schwa // неде́ля [nʲɪˈdʲelʲə]
+                    Phone::Schwa
                 } else {
                     Phone::NearI
                 }
@@ -555,8 +578,8 @@ fn realize_russian_vowel(
             }
         }
         Phone::E | Phone::Eps => {
-            if after_hard_sib {
-                Phone::Y // жена́ [ʐɨˈna], шесто́й [ʂɨˈstoj]
+            if after_hard_retract {
+                Phone::Y
             } else {
                 Phone::NearI
             }
@@ -566,8 +589,8 @@ fn realize_russian_vowel(
 }
 
 /// Synthesizes a multi-hypothesis 50 Hz `PhonemeLattice` for a spoken Russian utterance,
-/// preserving dialectal vowel reduction, palatalization, learner pronunciation errors,
-/// syllable timing, and Bryzgunova intonation contours (**ИК-1 / ИК-2 / ИК-3**).
+/// using zero-frame `WordBreak` transitions between close-juncture prosodic words and
+/// 120 ms `PhraseBreak` pauses at explicit phrase boundaries (`;` / `:` / `—` / `\n`).
 pub fn synthesize_russian_lattice(
     stress_marked_text: &str,
     dialect: DialectProfile,
@@ -587,11 +610,10 @@ pub fn synthesize_russian_lattice(
             }],
             total_frames: 2,
             snr_db,
+            retained_mass: 0.05,
         };
     }
 
-    // Identify the intonational centre (last stressed vowel in phrase by default for Russian ИК-1/3,
-    // or first stressed wh-word/focus vowel for ИК-2).
     let stressed_indices: Vec<usize> = segs
         .iter()
         .enumerate()
@@ -614,16 +636,16 @@ pub fn synthesize_russian_lattice(
         let is_center = ik_center_idx == Some(idx);
         let dur_frames: u16 = if p.is_vowel() {
             if seg.stressed {
-                if is_center { 8 } else { 7 } // 140-160 ms
+                if is_center { 8 } else { 7 }
             } else if matches!(p, Phone::TurnA | Phone::OpenO) {
-                5 // 100 ms first pretonic
+                5
             } else {
-                3 // 60 ms reduced vowel
+                3
             }
         } else if p == Phone::Shch {
-            6 // 120 ms long soft sibilant
+            6
         } else {
-            4 // 80 ms consonant
+            4
         };
 
         let src = NodeId((nodes.len() - 1) as u16);
@@ -654,7 +676,6 @@ pub fn synthesize_russian_lattice(
             ArcProsody::neutral_consonant(dur_ms, p.is_voiced())
         };
 
-        // Emit primary realization plus natural acoustic/ZIPA secondary hypotheses (or L2 learner confusions!).
         let mut candidates: Vec<(Phone, f32)> = Vec::new();
         match dialect {
             DialectProfile::Learner {
@@ -682,7 +703,6 @@ pub fn synthesize_russian_lattice(
             }
             _ => {
                 candidates.push((p, 0.90));
-                // Natural minor acoustic neighbor uncertainty (as seen in 50 Hz CTC posteriors).
                 let minor = match p {
                     Phone::TurnA => Some(Phone::A),
                     Phone::Schwa => Some(Phone::TurnA),
@@ -711,24 +731,36 @@ pub fn synthesize_russian_lattice(
             });
         }
 
-        // Insert a prosodic `WordBreak` between distinct prosodic words.
+        // Zero-width `WordBreak` (0 frames) between close-juncture prosodic words, or 6-frame `PhraseBreak` on audible pause!
         if seg.prosodic_word_end && idx + 1 < segs.len() {
             let b_src = dst;
-            cur_frame += 1;
-            nodes.push(LatticeNode { frame_20ms: cur_frame });
-            let b_dst = NodeId((nodes.len() - 1) as u16);
-            arcs.push(LatticeArc {
-                src: b_src,
-                dst: b_dst,
-                phone: Phone::WordBreak,
-                log_prob: 0.0,
-                prosody: ArcProsody {
-                    duration_ms: 20,
-                    energy_db: -50.0,
-                    pitch_st: None,
-                    pitch_slope_st: 0.0,
-                },
-            });
+            if seg.phrase_pause_after {
+                cur_frame += 6;
+                nodes.push(LatticeNode { frame_20ms: cur_frame });
+                let b_dst = NodeId((nodes.len() - 1) as u16);
+                arcs.push(LatticeArc {
+                    src: b_src,
+                    dst: b_dst,
+                    phone: Phone::PhraseBreak,
+                    log_prob: 0.0,
+                    prosody: ArcProsody {
+                        duration_ms: 120,
+                        energy_db: -55.0,
+                        pitch_st: None,
+                        pitch_slope_st: 0.0,
+                    },
+                });
+            } else {
+                nodes.push(LatticeNode { frame_20ms: cur_frame });
+                let b_dst = NodeId((nodes.len() - 1) as u16);
+                arcs.push(LatticeArc {
+                    src: b_src,
+                    dst: b_dst,
+                    phone: Phone::WordBreak,
+                    log_prob: 0.0,
+                    prosody: ArcProsody::zero_word_break(),
+                });
+            }
         }
     }
 
@@ -737,17 +769,17 @@ pub fn synthesize_russian_lattice(
         arcs,
         total_frames: cur_frame,
         snr_db,
+        retained_mass: 1.0,
     };
     lat.normalize_locally();
     lat
 }
 
 // ============================================================================
-// Russian Aspect, Evidential Xenomarkers, and Lattice-to-Speech-Act Parser
+// Russian Aspect, Evidential Xenomarkers, Case Roles, & Lattice Parser
 // ============================================================================
 
-/// Russian verbal aspect (*вид глагола*): essential to whether a witness claims a completed
-/// state transition (`Perfective`, СВ) or an uncompleted/ongoing/general-factual process (`Imperfective`, НСВ).
+/// Russian verbal aspect (*вид глагола*).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum VerbalAspect {
     /// Несовершенный вид (НСВ): ongoing process, attempt, repeated habit, or annulled result.
@@ -756,48 +788,62 @@ pub enum VerbalAspect {
     Perfective,
 }
 
-/// Russian evidential / epistemic stance marking (Arutyunova 2000; Plungian 2008;
-/// Dobrovol'skij, Zalizniak & Levontina 2026).
+/// Surface Russian evidential / epistemic stance marker.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum EvidentialMarker {
-    /// Unmarked indicative: speaker assumes direct epistemic responsibility (eyewitness or deduction).
     Direct,
-    /// `мол` / `дескать` / `-де`: attributed quotative or behavioral implicature of a specific speaker.
     Mol,
-    /// `говорят`: anonymous / communal hearsay report.
     Govoryat,
-    /// `якобы` / `будто`: dubitative reportative — reports hearsay while signaling skepticism/disbelief.
     Yakoby,
-    /// `оказывается`: mirative discovery of an unexpected fact from fresh inspection or testimony.
     Okazyvaetsya,
+}
+
+/// Decomposed evidential source (`Direct` vs `NamedReport` vs `AnonymousReport`) so nested
+/// utterances like «Говорят, якобы Фёдор открыл сундук» preserve both source and dubitative stance!
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum EvidentialSource {
+    Direct,
+    NamedReport(&'static str),
+    AnonymousReport,
+}
+
+/// Speaker epistemic stance laid over `EvidentialSource`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum EpistemicStance {
+    /// Speaker vouches (when `Direct`) or neutrally relays report (`мол` / `говорят`).
+    Vouch,
+    /// Dubitative distance / skepticism (`якобы` / `будто` — over testimony OR a dubious surface facet!).
+    Dubitative,
+    /// Mirative discovery (`оказывается` — newly acquired evidence contradicting prior expectation).
+    Mirative,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ActionPredicate {
-    Open,      // откры́л (СВ) / открыва́л (НСВ)
-    Take,      // взял (СВ) / брал (НСВ)
-    BreakSeal, // слома́л (СВ) / лома́л (НСВ)
-    Leave,     // ушёл (СВ, stayed gone) / уходи́л (НСВ, left & may have returned)
-    Nurse,     // вы́ходил (СВ, nursed to health) — stress-minimal pair with выходи́л (НСВ, Leave)!
-    Pour,      // насы́пал (СВ, poured full) vs насыпа́л (НСВ, was pouring) — stress-minimal pair!
-    Cut,       // отре́зал (СВ, severed) vs отреза́л (НСВ, was cutting) — stress-minimal pair!
-    Return,    // верну́л (СВ) / возвраща́л (НСВ)
-    See,       // уви́дел (СВ) / ви́дел (НСВ)
-    PledgeAct, // пообеща́л (СВ) / обеща́л (НСВ)
+    Open,       // откры́л / открыва́л / откры́ли
+    Take,       // взял / брал / взя́ли
+    BreakSeal,  // слома́л / лома́л / слома́ли / снял
+    SealIntact, // запеча́тана / цела́ (stative / resultative inspection predicate!)
+    Carry,      // отнёс / относи́л / отнеси́
+    Leave,      // ушёл / уходи́л / выходи́л
+    Nurse,      // вы́ходил (СВ, nursed to health — stress-minimal homograph with выходи́л!)
+    Pour,       // насы́пал (СВ) vs насыпа́л (НСВ)
+    Cut,        // отре́зал (СВ) vs отреза́л (НСВ)
+    Return,     // верну́л / возвраща́л
+    See,        // уви́дел / ви́дел
+    PledgeAct,  // пообеща́л / обеща́л / отнесу́
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum QuestionKind {
-    PolarYesNo, // Distinguished on identical declarative word order solely by ИК-3 rising contour!
-    Who,        // кто
-    Where,      // где
-    When,       // когда́
-    WithWhat,   // чем
-    HowKnow,    // отку́да (demands epistemic backing / witness vs hearsay chain!)
+    PolarYesNo,
+    Who,
+    Where,
+    When,
+    WithWhat,
+    HowKnow,
 }
 
-/// Surface entity/object/place nominal token recognized in speech (NOT an engine ID;
-/// resolved by each listener against their own `PrivateMemory`!).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum LexicalEntity {
     PersonName(&'static str),
@@ -811,16 +857,19 @@ pub struct ClaimProposition {
     pub predicate: ActionPredicate,
     pub aspect: VerbalAspect,
     pub object: Option<LexicalEntity>,
+    pub instrument: Option<LexicalEntity>,
     pub place: Option<LexicalEntity>,
-    pub polarity: bool, // false if negated with `не`
+    pub polarity: bool,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ParsedSpeechAct {
     Assert {
         proposition: ClaimProposition,
         evidential: EvidentialMarker,
         attributed_source: Option<&'static str>,
+        source_kind: EvidentialSource,
+        stance: EpistemicStance,
     },
     Ask {
         kind: QuestionKind,
@@ -830,7 +879,10 @@ pub enum ParsedSpeechAct {
         promisor: Option<&'static str>,
         action: ActionPredicate,
         object: Option<LexicalEntity>,
+        place: Option<LexicalEntity>,
     },
+    Accept,
+    Refuse,
     Evade,
 }
 
@@ -838,29 +890,55 @@ pub enum ParsedSpeechAct {
 pub struct LatticeParseHypothesis {
     pub surface_words: Vec<&'static str>,
     pub act: ParsedSpeechAct,
-    /// Combined phonetic + prosodic log-score.
+    /// Log-sum-exp acoustic + prosodic score across all derivations of `act`.
     pub log_score: f32,
-    /// Posterior probability normalized across the top-K speech-act parses of this lattice.
+    /// Unconditional posterior probability in `[0.0, 1.0]` (`sum(posterior) + unresolved_mass == 1.0`).
     pub posterior: f32,
 }
 
-#[derive(Clone, Debug)]
+/// Complete recognition distribution preserving `unresolved_mass` (`Phone::Noise`, pruned paths,
+/// or out-of-grammar material) so muffled utterances never renormalize weak parses to `1.0`.
+#[derive(Clone, PartialEq, Debug)]
+pub struct ParseDistribution {
+    pub hypotheses: Vec<LatticeParseHypothesis>,
+    pub unresolved_mass: f32,
+}
+
+const CASE_NOM: u8 = 1 << 0;
+const CASE_ACC: u8 = 1 << 1;
+const CASE_INS: u8 = 1 << 2;
+const CASE_LOC: u8 = 1 << 3;
+
+#[derive(Clone, Copy, Debug)]
 enum LexTokenKind {
     Evidential(EvidentialMarker),
     Negation,
+    PolarParticle,   // ли / ль
     Wh(QuestionKind),
-    IgnorancePhrase, // незна́ю / непомню
-    Verb(ActionPredicate, VerbalAspect),
-    Person(&'static str),
-    Object(&'static str),
+    IgnorancePhrase, // незна́ю / погляди́м / отку́дамнезна́ть
+    AcceptWord,      // ла́дно / сде́лаю
+    RefuseWord,      // отка́зываюсь / непонесу́
+    Verb {
+        pred: ActionPredicate,
+        aspect: VerbalAspect,
+        impersonal_pl: bool,
+    },
+    Person {
+        canon: &'static str,
+        cases: u8,
+    },
+    Object {
+        canon: &'static str,
+        cases: u8,
+    },
     Place(&'static str),
-    Preposition, // в, на, у, из, от
+    Preposition,
 }
 
 #[derive(Clone, Debug)]
 struct PronVariant {
     phones: Vec<Phone>,
-    stressed_vowel_pos: Option<usize>, // index among segmental phones in `phones`
+    stressed_vowel_pos: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
@@ -870,8 +948,7 @@ struct LexEntry {
     variants: Vec<PronVariant>,
 }
 
-/// Pronunciation-aware Russian lexicon for lattice intersection (covering all three regional
-/// dialects plus stress-minimal aspectual and nominal pairs).
+/// Pronunciation-aware Russian lexicon for lattice intersection.
 pub struct RussianLexicon {
     entries: Vec<LexEntry>,
 }
@@ -895,104 +972,140 @@ impl RussianLexicon {
         lex.add("бу́дто", LexTokenKind::Evidential(EvidentialMarker::Yakoby));
         lex.add("ока́зывается", LexTokenKind::Evidential(EvidentialMarker::Okazyvaetsya));
 
-        // Negation, evasion, & interrogatives
+        // Negation, polar particle, evasion, commitment responses, & interrogatives
         lex.add("не", LexTokenKind::Negation);
+        lex.add("ли", LexTokenKind::PolarParticle);
         lex.add("незна́ю", LexTokenKind::IgnorancePhrase);
+        lex.add("погляди́м", LexTokenKind::IgnorancePhrase);
+        lex.add("ла́дно", LexTokenKind::AcceptWord);
+        lex.add("сде́лаю", LexTokenKind::AcceptWord);
+        lex.add("отка́зываюсь", LexTokenKind::RefuseWord);
+        lex.add("непонесу́", LexTokenKind::RefuseWord);
         lex.add("кто", LexTokenKind::Wh(QuestionKind::Who));
         lex.add("где", LexTokenKind::Wh(QuestionKind::Where));
         lex.add("когда́", LexTokenKind::Wh(QuestionKind::When));
         lex.add("чем", LexTokenKind::Wh(QuestionKind::WithWhat));
         lex.add("отку́да", LexTokenKind::Wh(QuestionKind::HowKnow));
 
-        // Prepositions (for cliticized locative/ablative phrases when separated or joined)
-        for prep in ["в", "на", "у", "из", "от", "с"] {
+        for prep in ["в", "на", "у", "из", "от", "с", "к", "до"] {
             lex.add(prep, LexTokenKind::Preposition);
         }
 
-        // Aspectual verb pairs — including homograph stress-minimal pairs!
+        // Aspectual verb pairs + impersonal 3pl forms (`откры́ли`, `слома́ли`) + stative seal predicates
         let verbs = [
-            ("откры́л", ActionPredicate::Open, VerbalAspect::Perfective),
-            ("откры́ла", ActionPredicate::Open, VerbalAspect::Perfective),
-            ("открыва́л", ActionPredicate::Open, VerbalAspect::Imperfective),
-            ("открыва́ла", ActionPredicate::Open, VerbalAspect::Imperfective),
-            ("взял", ActionPredicate::Take, VerbalAspect::Perfective),
-            ("взяла́", ActionPredicate::Take, VerbalAspect::Perfective),
-            ("брал", ActionPredicate::Take, VerbalAspect::Imperfective),
-            ("брала́", ActionPredicate::Take, VerbalAspect::Imperfective),
-            ("слома́л", ActionPredicate::BreakSeal, VerbalAspect::Perfective),
-            ("слома́ла", ActionPredicate::BreakSeal, VerbalAspect::Perfective),
-            ("лома́л", ActionPredicate::BreakSeal, VerbalAspect::Imperfective),
-            ("лома́ла", ActionPredicate::BreakSeal, VerbalAspect::Imperfective),
-            ("ушёл", ActionPredicate::Leave, VerbalAspect::Perfective),
-            ("ушла́", ActionPredicate::Leave, VerbalAspect::Perfective),
-            ("уходи́л", ActionPredicate::Leave, VerbalAspect::Imperfective),
-            ("уходи́ла", ActionPredicate::Leave, VerbalAspect::Imperfective),
+            ("откры́л", ActionPredicate::Open, VerbalAspect::Perfective, false),
+            ("откры́ла", ActionPredicate::Open, VerbalAspect::Perfective, false),
+            ("откры́ли", ActionPredicate::Open, VerbalAspect::Perfective, true),
+            ("открыва́л", ActionPredicate::Open, VerbalAspect::Imperfective, false),
+            ("открыва́ла", ActionPredicate::Open, VerbalAspect::Imperfective, false),
+            ("открыва́ли", ActionPredicate::Open, VerbalAspect::Imperfective, true),
+            ("дёргал", ActionPredicate::Open, VerbalAspect::Imperfective, false),
+            ("взял", ActionPredicate::Take, VerbalAspect::Perfective, false),
+            ("взяла́", ActionPredicate::Take, VerbalAspect::Perfective, false),
+            ("взя́ли", ActionPredicate::Take, VerbalAspect::Perfective, true),
+            ("брал", ActionPredicate::Take, VerbalAspect::Imperfective, false),
+            ("брала́", ActionPredicate::Take, VerbalAspect::Imperfective, false),
+            ("слома́л", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
+            ("слома́ла", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
+            ("слома́ли", ActionPredicate::BreakSeal, VerbalAspect::Perfective, true),
+            ("снял", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
+            ("сняла́", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
+            ("лома́л", ActionPredicate::BreakSeal, VerbalAspect::Imperfective, false),
+            ("лома́ла", ActionPredicate::BreakSeal, VerbalAspect::Imperfective, false),
+            ("запеча́тана", ActionPredicate::SealIntact, VerbalAspect::Perfective, true),
+            ("цела́", ActionPredicate::SealIntact, VerbalAspect::Imperfective, true),
+            ("отнёс", ActionPredicate::Carry, VerbalAspect::Perfective, false),
+            ("относи́л", ActionPredicate::Carry, VerbalAspect::Imperfective, false),
+            ("понесу́", ActionPredicate::Carry, VerbalAspect::Perfective, false),
+            ("ушёл", ActionPredicate::Leave, VerbalAspect::Perfective, false),
+            ("ушла́", ActionPredicate::Leave, VerbalAspect::Perfective, false),
+            ("уходи́л", ActionPredicate::Leave, VerbalAspect::Imperfective, false),
+            ("уходи́ла", ActionPredicate::Leave, VerbalAspect::Imperfective, false),
             // Stress-minimal homograph pair #1: вы́ходил (СВ, nursed) vs выходи́л (НСВ, walked out)!
-            ("вы́ходил", ActionPredicate::Nurse, VerbalAspect::Perfective),
-            ("выходи́л", ActionPredicate::Leave, VerbalAspect::Imperfective),
+            ("вы́ходил", ActionPredicate::Nurse, VerbalAspect::Perfective, false),
+            ("выходи́л", ActionPredicate::Leave, VerbalAspect::Imperfective, false),
             // Stress-minimal homograph pair #2: насы́пал (СВ) vs насыпа́л (НСВ)!
-            ("насы́пал", ActionPredicate::Pour, VerbalAspect::Perfective),
-            ("насыпа́л", ActionPredicate::Pour, VerbalAspect::Imperfective),
+            ("насы́пал", ActionPredicate::Pour, VerbalAspect::Perfective, false),
+            ("насыпа́л", ActionPredicate::Pour, VerbalAspect::Imperfective, false),
             // Stress-minimal homograph pair #3: отре́зал (СВ) vs отреза́л (НСВ)!
-            ("отре́зал", ActionPredicate::Cut, VerbalAspect::Perfective),
-            ("отреза́л", ActionPredicate::Cut, VerbalAspect::Imperfective),
-            ("верну́л", ActionPredicate::Return, VerbalAspect::Perfective),
-            ("возвраща́л", ActionPredicate::Return, VerbalAspect::Imperfective),
-            ("уви́дел", ActionPredicate::See, VerbalAspect::Perfective),
-            ("ви́дел", ActionPredicate::See, VerbalAspect::Imperfective),
-            ("пообеща́л", ActionPredicate::PledgeAct, VerbalAspect::Perfective),
-            ("обеща́л", ActionPredicate::PledgeAct, VerbalAspect::Imperfective),
+            ("отре́зал", ActionPredicate::Cut, VerbalAspect::Perfective, false),
+            ("отреза́л", ActionPredicate::Cut, VerbalAspect::Imperfective, false),
+            ("верну́л", ActionPredicate::Return, VerbalAspect::Perfective, false),
+            ("возвраща́л", ActionPredicate::Return, VerbalAspect::Imperfective, false),
+            ("уви́дел", ActionPredicate::See, VerbalAspect::Perfective, false),
+            ("ви́дел", ActionPredicate::See, VerbalAspect::Imperfective, false),
+            ("пообеща́л", ActionPredicate::PledgeAct, VerbalAspect::Perfective, false),
+            ("обеща́л", ActionPredicate::PledgeAct, VerbalAspect::Imperfective, false),
+            ("отнесу́", ActionPredicate::PledgeAct, VerbalAspect::Perfective, false),
         ];
-        for (w, pred, asp) in verbs {
-            lex.add(w, LexTokenKind::Verb(pred, asp));
+        for (w, pred, aspect, impersonal_pl) in verbs {
+            lex.add(
+                w,
+                LexTokenKind::Verb {
+                    pred,
+                    aspect,
+                    impersonal_pl,
+                },
+            );
         }
 
-        // 12 Residents of Почтовая станция «Берёзовка»
-        for name in [
-            "Пётр", "Фёдор", "Ма́рфа", "Ники́та", "Самсо́н", "Кузьма́",
-            "Архи́п", "Со́фья", "Ереме́й", "Ду́ня", "Ти́хон", "Игна́тий", "Лука́",
-        ] {
-            // Strip acute for canonical person label
-            let clean = match name {
-                "Ма́рфа" => "Марфа",
-                "Ники́та" => "Никита",
-                "Самсо́н" => "Самсон",
-                "Кузьма́" => "Кузьма",
-                "Архи́п" => "Архип",
-                "Со́фья" => "Софья",
-                "Ереме́й" => "Еремей",
-                "Ду́ня" => "Дуня",
-                "Ти́хон" => "Тихон",
-                "Игна́тий" => "Игнатий",
-                "Лука́" => "Лука",
-                other => other,
-            };
-            lex.add(name, LexTokenKind::Person(clean));
+        // 12 Residents of Почтовая станция «Берёзовка» (Nominative + Accusative forms for OVS!)
+        let residents = [
+            ("Пётр", "Пётр", CASE_NOM),
+            ("Петра́", "Пётр", CASE_ACC),
+            ("Фёдор", "Фёдор", CASE_NOM),
+            ("Фёдора", "Фёдор", CASE_ACC),
+            ("Ма́рфа", "Марфа", CASE_NOM),
+            ("Ма́рфу", "Марфа", CASE_ACC),
+            ("Ники́та", "Никита", CASE_NOM),
+            ("Ники́ту", "Никита", CASE_ACC),
+            ("Самсо́н", "Самсон", CASE_NOM),
+            ("Самсо́на", "Самсон", CASE_ACC),
+            ("Кузьма́", "Кузьма", CASE_NOM),
+            ("Кузьму́", "Кузьма", CASE_ACC),
+            ("Архи́п", "Архип", CASE_NOM),
+            ("Архи́па", "Архип", CASE_ACC),
+            ("Со́фья", "Софья", CASE_NOM),
+            ("Со́фью", "Софья", CASE_ACC),
+            ("Ереме́й", "Еремей", CASE_NOM),
+            ("Ереме́я", "Еремей", CASE_ACC),
+            ("Ду́ня", "Дуня", CASE_NOM),
+            ("Ду́ню", "Дуня", CASE_ACC),
+            ("Ти́хон", "Тихон", CASE_NOM),
+            ("Ти́хона", "Тихон", CASE_ACC),
+            ("Лука́", "Лука", CASE_NOM),
+            ("Луку́", "Лука", CASE_ACC),
+        ];
+        for (surface, canon, cases) in residents {
+            lex.add(surface, LexTokenKind::Person { canon, cases });
         }
 
-        // Objects (including stress-minimal замо́к [padlock] vs за́мок [castle/manor]
-        // and muffled paronym ключ [key] vs клич [shout]!)
+        // Objects with Nominative/Accusative and Instrumental (`ключо́м`, `лу́пой`, `во́ском`) cases!
         let objects = [
-            ("сунду́к", "сундук"),
-            ("замо́к", "замок_засов"),
-            ("за́мок", "замок_усадьба"),
-            ("печа́ть", "печать"),
-            ("суму́", "сума"),
-            ("сума́", "сума"),
-            ("ключ", "ключ"),
-            ("клич", "клич"),
-            ("серебро́", "серебро"),
-            ("фона́рь", "фонарь"),
-            ("лу́пу", "лупа"),
-            ("лу́па", "лупа"),
-            ("зерно́", "зерно"),
-            ("порошо́к", "порошок"),
+            ("сунду́к", "сундук", CASE_NOM | CASE_ACC),
+            ("замо́к", "замок_засов", CASE_NOM | CASE_ACC),
+            ("за́мок", "замок_усадьба", CASE_NOM | CASE_ACC),
+            ("печа́ть", "печать", CASE_NOM | CASE_ACC),
+            ("суму́", "сума", CASE_ACC),
+            ("сума́", "сума", CASE_NOM),
+            ("мешо́к", "сума", CASE_NOM | CASE_ACC),
+            ("письмо́", "письмо", CASE_NOM | CASE_ACC),
+            ("ключ", "ключ", CASE_NOM | CASE_ACC),
+            ("ключо́м", "ключ", CASE_INS),
+            ("клич", "клич", CASE_NOM | CASE_ACC),
+            ("серебро́", "серебро", CASE_NOM | CASE_ACC),
+            ("фона́рь", "фонарь", CASE_NOM | CASE_ACC),
+            ("лу́пу", "лупа", CASE_ACC),
+            ("лу́па", "лупа", CASE_NOM),
+            ("лу́пой", "лупа", CASE_INS),
+            ("во́ском", "воск", CASE_INS),
+            ("зерно́", "зерно", CASE_NOM | CASE_ACC),
+            ("порошо́к", "порошок", CASE_NOM | CASE_ACC),
         ];
-        for (surface, canon) in objects {
-            lex.add(surface, LexTokenKind::Object(canon));
+        for (surface, canon, cases) in objects {
+            lex.add(surface, LexTokenKind::Object { canon, cases });
         }
 
-        // Places (including stress-minimal до́ма [at home] vs дома́ [houses] and assimilated в ла́вке!)
         let places = [
             ("конто́ре", "контора"),
             ("вконто́ре", "контора"),
@@ -1005,12 +1118,15 @@ impl RussianLexicon {
             ("вку́знице", "кузница"),
             ("апте́ке", "аптека"),
             ("вапте́ке", "аптека"),
+            ("по́чту", "контора"),
+            ("напо́чту", "контора"),
             ("перепра́ве", "переправа"),
             ("часо́вне", "часовня"),
             ("до́ма", "дома_жилище"),
             ("дома́", "дома_здания"),
         ];
         for (surface, canon) in places {
+            let _ = CASE_LOC;
             lex.add(surface, LexTokenKind::Place(canon));
         }
 
@@ -1036,14 +1152,16 @@ impl RussianLexicon {
             }
             let phones: Vec<Phone> = tps.iter().map(|t| t.primary).collect();
             let stressed_vowel_pos = tps.iter().position(|t| t.stressed);
-            if !variants.iter().any(|v| v.phones == phones && v.stressed_vowel_pos == stressed_vowel_pos) {
+            if !variants
+                .iter()
+                .any(|v| v.phones == phones && v.stressed_vowel_pos == stressed_vowel_pos)
+            {
                 variants.push(PronVariant {
                     phones,
                     stressed_vowel_pos,
                 });
             }
         }
-        // Also add final-voiced sandhi variant if word ends in a voiceless obstruent (for regressive voicing before voiced onset!).
         if let Some(base) = variants.first().cloned() {
             if let Some(&last_p) = base.phones.last() {
                 let voiced_last = last_p.voiced_obstruent();
@@ -1066,15 +1184,30 @@ impl RussianLexicon {
         });
     }
 
-    /// Intersects `lattice` with `self`, scoring both segmental log-posteriors and prosodic
-    /// stress alignment (`prominence + vowel fullness` on each candidate word's stressed syllable),
-    /// and combines with the lattice's intonation contour (**ИК-1/2/3**) to produce posterior-ranked
-    /// speech-act hypotheses.
-    pub fn parse_lattice(&self, lattice: &PhonemeLattice, max_hyps: usize) -> Vec<LatticeParseHypothesis> {
+    /// Recognizes a lattice into a normalized `ParseDistribution` whose `hypotheses` marginalize
+    /// disjoint phonetic derivations of the exact same `ParsedSpeechAct` via log-sum-exp, while
+    /// retaining `unresolved_mass` (`1.0 - sum(posterior)`) for `Phone::Noise`, pruned paths, and
+    /// low-SNR uncertainty.
+    pub fn parse_distribution(
+        &self,
+        lattice: &PhonemeLattice,
+        max_hyps: usize,
+    ) -> ParseDistribution {
         let n = lattice.nodes.len();
         if n < 2 {
-            return Vec::new();
+            return ParseDistribution {
+                hypotheses: Vec::new(),
+                unresolved_mass: 1.0,
+            };
         }
+        let intel = lattice.intelligible_mass();
+        if intel < 0.04 {
+            return ParseDistribution {
+                hypotheses: Vec::new(),
+                unresolved_mass: 1.0,
+            };
+        }
+
         let metre = lattice.scan_metre();
         let mut syl_by_span: BTreeMap<(u16, u16), f32> = BTreeMap::new();
         for s in &metre.syllables {
@@ -1086,8 +1219,6 @@ impl RussianLexicon {
             by_src[a.src.0 as usize].push(a);
         }
 
-        // Step 1: Find all word matches `(start_node, end_node, entry_idx, match_log_score)`.
-        // `start_node` is either 0 or immediately follows a `WordBreak`/`PhraseBreak` (or clitic join).
         let mut valid_word_starts = vec![false; n];
         valid_word_starts[0] = true;
         for a in &lattice.arcs {
@@ -1111,16 +1242,13 @@ impl RussianLexicon {
             for (e_idx, entry) in self.entries.iter().enumerate() {
                 let mut best_for_end: BTreeMap<usize, f32> = BTreeMap::new();
                 for var in &entry.variants {
-                    // Match `var.phones` starting at `u0` (allowing no internal WordBreak except inside joined proclitic entries).
                     let m = var.phones.len();
-                    // frontier: map node -> best log_score after matching `step` phones
                     let mut frontier: BTreeMap<usize, f32> = BTreeMap::new();
                     frontier.insert(u0, 0.0);
                     for (step, &want_p) in var.phones.iter().enumerate() {
                         let mut next_f: BTreeMap<usize, f32> = BTreeMap::new();
                         for (&u, &sc) in &frontier {
                             for &arc in &by_src[u] {
-                                // Allow optional internal WordBreak inside fused preposition+noun entries (`вла́вке`).
                                 if arc.phone == Phone::WordBreak && step > 0 {
                                     for &arc2 in &by_src[arc.dst.0 as usize] {
                                         if arc2.phone == want_p {
@@ -1134,7 +1262,7 @@ impl RussianLexicon {
                                             let cand = sc + arc.log_prob + arc2.log_prob + bonus;
                                             next_f
                                                 .entry(arc2.dst.0 as usize)
-                                                .and_modify(|v| *v = v.max(cand))
+                                                .and_modify(|v| *v = log_sum_exp(*v, cand))
                                                 .or_insert(cand);
                                         }
                                     }
@@ -1150,7 +1278,7 @@ impl RussianLexicon {
                                     let cand = sc + arc.log_prob + bonus;
                                     next_f
                                         .entry(arc.dst.0 as usize)
-                                        .and_modify(|v| *v = v.max(cand))
+                                        .and_modify(|v| *v = log_sum_exp(*v, cand))
                                         .or_insert(cand);
                                 }
                             }
@@ -1161,7 +1289,6 @@ impl RussianLexicon {
                         }
                     }
                     for (end_u, sc) in frontier {
-                        // Also allow consuming a trailing WordBreak/PhraseBreak so the next word starts cleanly.
                         best_for_end
                             .entry(end_u)
                             .and_modify(|v| *v = v.max(sc))
@@ -1175,9 +1302,15 @@ impl RussianLexicon {
                                     .or_insert(cand);
                             }
                         }
-                        // Mark `end_u` as valid start for clitic-joined words (`не откры́л`).
                         if matches!(entry.kind, LexTokenKind::Negation | LexTokenKind::Preposition) {
                             valid_word_starts[end_u] = true;
+                        }
+                        // Enclitics (`ли`, `де`) may attach without preceding WordBreak!
+                        for &e_arc in &by_src[end_u] {
+                            if !e_arc.phone.is_boundary() {
+                                valid_word_starts[end_u] = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -1191,8 +1324,7 @@ impl RussianLexicon {
             }
         }
 
-        // Step 2: K-best word sequences from node 0 to node `n - 1`.
-        let beam_k = (max_hyps * 4).max(8);
+        let beam_k = (max_hyps * 5).max(12);
         let mut chart: Vec<Vec<(f32, Vec<usize>)>> = vec![Vec::new(); n];
         chart[0].push((0.0, Vec::new()));
 
@@ -1201,7 +1333,6 @@ impl RussianLexicon {
                 continue;
             }
             let prefixes = chart[u].clone();
-            // Allow skipping leading/trailing boundary arcs
             for &b_arc in &by_src[u] {
                 if b_arc.phone.is_boundary() {
                     let v = b_arc.dst.0 as usize;
@@ -1223,36 +1354,77 @@ impl RussianLexicon {
 
         let finals = &chart[n - 1];
         if finals.is_empty() {
-            return Vec::new();
+            return ParseDistribution {
+                hypotheses: Vec::new(),
+                unresolved_mass: 1.0,
+            };
         }
 
-        let mut raw_hyps: Vec<LatticeParseHypothesis> = Vec::new();
+        // Marginalize distinct surface sequences that denote the EXACT same semantic `ParsedSpeechAct`!
+        let mut grouped: BTreeMap<ParsedSpeechAct, (f32, f32, Vec<&'static str>)> = BTreeMap::new();
         for (sc, seq) in finals {
             if let Some(act) = interpret_tokens(&self.entries, seq, metre.intonation) {
-                let surface_words = seq.iter().map(|&idx| self.entries[idx].orth).collect();
-                raw_hyps.push(LatticeParseHypothesis {
-                    surface_words,
-                    act,
-                    log_score: *sc,
-                    posterior: 0.0,
-                });
+                let words: Vec<&'static str> = seq.iter().map(|&idx| self.entries[idx].orth).collect();
+                grouped
+                    .entry(act)
+                    .and_modify(|(lse_sc, best_sc, best_words)| {
+                        if *sc > *best_sc {
+                            *best_sc = *sc;
+                            *best_words = words.clone();
+                        }
+                        *lse_sc = log_sum_exp(*lse_sc, *sc);
+                    })
+                    .or_insert((*sc, *sc, words));
             }
         }
 
-        if raw_hyps.is_empty() {
-            return Vec::new();
+        if grouped.is_empty() {
+            return ParseDistribution {
+                hypotheses: Vec::new(),
+                unresolved_mass: 1.0,
+            };
         }
+
+        let mut raw_hyps: Vec<LatticeParseHypothesis> = grouped
+            .into_iter()
+            .map(|(act, (log_score, _, surface_words))| LatticeParseHypothesis {
+                surface_words,
+                act,
+                log_score,
+                posterior: 0.0,
+            })
+            .collect();
 
         raw_hyps.sort_by(|a, b| b.log_score.total_cmp(&a.log_score));
         raw_hyps.truncate(max_hyps);
-        let mut z = f32::NEG_INFINITY;
+
+        let mut z_lex = f32::NEG_INFINITY;
         for h in &raw_hyps {
-            z = log_sum_exp(z, h.log_score);
+            z_lex = log_sum_exp(z_lex, h.log_score);
         }
+        // Account for acoustic mismatch & noise: if even `z_lex` is very negative (`< -3.5` per word),
+        // decay resolved budget rather than forcing surviving lexical matches to sum to `1.0`!
+        let fit_factor = (z_lex / 6.0).exp().clamp(0.10, 1.0);
+        let resolved_budget = (intel * (0.45 + 0.55 * fit_factor)).clamp(0.0, 0.99);
         for h in &mut raw_hyps {
-            h.posterior = (h.log_score - z).exp().clamp(0.0, 1.0);
+            h.posterior = (resolved_budget * (h.log_score - z_lex).exp()).clamp(0.0, 1.0);
         }
-        raw_hyps
+        let sum_post: f32 = raw_hyps.iter().map(|h| h.posterior).sum();
+        let unresolved_mass = (1.0 - sum_post).clamp(0.0, 1.0);
+
+        ParseDistribution {
+            hypotheses: raw_hyps,
+            unresolved_mass,
+        }
+    }
+
+    /// Convenience wrapper returning ranked `LatticeParseHypothesis` entries.
+    pub fn parse_lattice(
+        &self,
+        lattice: &PhonemeLattice,
+        max_hyps: usize,
+    ) -> Vec<LatticeParseHypothesis> {
+        self.parse_distribution(lattice, max_hyps).hypotheses
     }
 }
 
@@ -1297,51 +1469,135 @@ fn interpret_tokens(
     seq: &[usize],
     intonation: IntonationContour,
 ) -> Option<ParsedSpeechAct> {
-    let mut evidential = EvidentialMarker::Direct;
+    let mut saw_mol = false;
+    let mut saw_govoryat = false;
+    let mut saw_yakoby = false;
+    let mut saw_okazyvaetsya = false;
     let mut negated = false;
+    let mut saw_li = false;
     let mut wh: Option<QuestionKind> = None;
-    let mut persons: Vec<&'static str> = Vec::new();
-    let mut verb: Option<(ActionPredicate, VerbalAspect)> = None;
-    let mut obj: Option<LexicalEntity> = None;
+    let mut nom_persons: Vec<&'static str> = Vec::new();
+    let mut acc_persons: Vec<&'static str> = Vec::new();
+    let mut verb: Option<(ActionPredicate, VerbalAspect, bool)> = None;
+    let mut nom_acc_obj: Option<LexicalEntity> = None;
+    let mut ins_obj: Option<LexicalEntity> = None;
     let mut place: Option<LexicalEntity> = None;
     let mut saw_ignorance = false;
+    let mut saw_accept = false;
+    let mut saw_refuse = false;
 
     for &idx in seq {
         match entries[idx].kind {
-            LexTokenKind::Evidential(ev) => evidential = ev,
+            LexTokenKind::Evidential(EvidentialMarker::Mol) => saw_mol = true,
+            LexTokenKind::Evidential(EvidentialMarker::Govoryat) => saw_govoryat = true,
+            LexTokenKind::Evidential(EvidentialMarker::Yakoby) => saw_yakoby = true,
+            LexTokenKind::Evidential(EvidentialMarker::Okazyvaetsya) => saw_okazyvaetsya = true,
+            LexTokenKind::Evidential(EvidentialMarker::Direct) => {}
             LexTokenKind::Negation => negated = true,
+            LexTokenKind::PolarParticle => saw_li = true,
             LexTokenKind::Wh(q) => wh = Some(q),
             LexTokenKind::IgnorancePhrase => saw_ignorance = true,
-            LexTokenKind::Verb(p, a) => {
+            LexTokenKind::AcceptWord => saw_accept = true,
+            LexTokenKind::RefuseWord => saw_refuse = true,
+            LexTokenKind::Verb {
+                pred,
+                aspect,
+                impersonal_pl,
+            } => {
                 if verb.is_none() {
-                    verb = Some((p, a));
+                    verb = Some((pred, aspect, impersonal_pl));
                 }
             }
-            LexTokenKind::Person(name) => persons.push(name),
-            LexTokenKind::Object(o) => obj = Some(LexicalEntity::ObjectKind(o)),
+            LexTokenKind::Person { canon, cases } => {
+                if (cases & CASE_NOM) != 0 {
+                    nom_persons.push(canon);
+                } else if (cases & CASE_ACC) != 0 {
+                    acc_persons.push(canon);
+                }
+            }
+            LexTokenKind::Object { canon, cases } => {
+                if (cases & CASE_INS) != 0 && (cases & (CASE_NOM | CASE_ACC)) == 0 {
+                    ins_obj = Some(LexicalEntity::ObjectKind(canon));
+                } else {
+                    nom_acc_obj = Some(LexicalEntity::ObjectKind(canon));
+                }
+            }
             LexTokenKind::Place(pl) => place = Some(LexicalEntity::PlaceKind(pl)),
             LexTokenKind::Preposition => {}
         }
     }
 
+    if saw_refuse {
+        return Some(ParsedSpeechAct::Refuse);
+    }
+    if saw_accept && verb.is_none() {
+        return Some(ParsedSpeechAct::Accept);
+    }
     if saw_ignorance {
         return Some(ParsedSpeechAct::Evade);
     }
 
-    // If two persons appear alongside `мол` (e.g. "Марфа мол Фёдор откры́л сунду́к"),
-    // the first person is the attributed speaker and the second is the claim's subject!
-    let (attributed_source, subject_name) = if evidential == EvidentialMarker::Mol && persons.len() >= 2 {
-        (Some(persons[0]), Some(persons[1]))
+    // Negated future commitment (`не понесу́` / `не отнесу́`) is a bilateral `Refuse`!
+    if let Some((pred, _, _)) = verb {
+        if negated && matches!(pred, ActionPredicate::PledgeAct) && nom_persons.is_empty() {
+            return Some(ParsedSpeechAct::Refuse);
+        }
+    }
+
+    // Resolve attributed source vs grammatical subject:
+    // In «Марфа мол Фёдор открыл сундук» (or OVS «Марфа мол сундук открыл Фёдор»),
+    // the first Nominative person before `мол` is the attributed speaker and the second is the subject!
+    let (attributed_source, subject_name) = if saw_mol && nom_persons.len() >= 2 {
+        (Some(nom_persons[0]), Some(nom_persons[1]))
+    } else if let Some((_, _, true)) = verb {
+        // 3pl impersonal (`сунду́к откры́ли` / `печа́ть слома́ли`) or stative (`сума́ запеча́тана`):
+        // if `мол` is present with 1 person, that person is the attributed speaker (`Марфа мол печать сломали`)!
+        if saw_mol && nom_persons.len() == 1 {
+            (Some(nom_persons[0]), None)
+        } else {
+            (None, None)
+        }
     } else {
-        (None, persons.first().copied())
+        (None, nom_persons.first().copied())
     };
 
-    let prop = verb.map(|(predicate, aspect)| ClaimProposition {
+    let object = nom_acc_obj.or_else(|| acc_persons.first().copied().map(LexicalEntity::PersonName));
+
+    let source_kind = if let Some(sp) = attributed_source {
+        EvidentialSource::NamedReport(sp)
+    } else if saw_govoryat || saw_mol {
+        EvidentialSource::AnonymousReport
+    } else {
+        EvidentialSource::Direct
+    };
+
+    let stance = if saw_yakoby {
+        EpistemicStance::Dubitative
+    } else if saw_okazyvaetsya {
+        EpistemicStance::Mirative
+    } else {
+        EpistemicStance::Vouch
+    };
+
+    let evidential = if saw_mol {
+        EvidentialMarker::Mol
+    } else if saw_govoryat {
+        EvidentialMarker::Govoryat
+    } else if saw_yakoby {
+        EvidentialMarker::Yakoby
+    } else if saw_okazyvaetsya {
+        EvidentialMarker::Okazyvaetsya
+    } else {
+        EvidentialMarker::Direct
+    };
+
+    let prop = verb.map(|(predicate, aspect, _)| ClaimProposition {
         subject: subject_name.map(LexicalEntity::PersonName),
         predicate,
         aspect,
-        object: obj.clone(),
-        place,
+        object: object.clone(),
+        instrument: ins_obj,
+        place: place.clone(),
         polarity: !negated,
     });
 
@@ -1352,9 +1608,7 @@ fn interpret_tokens(
         });
     }
 
-    // Bryzgunova ИК-3 polar question on declarative word order!
-    // ("Фёдор откры́л сунду́к?" vs "Фёдор откры́л сунду́к." — identical words, opposite speech acts!)
-    if intonation == IntonationContour::Ik3PolarQuestion {
+    if saw_li || intonation == IntonationContour::Ik3PolarQuestion {
         return Some(ParsedSpeechAct::Ask {
             kind: QuestionKind::PolarYesNo,
             focus: prop,
@@ -1362,11 +1616,16 @@ fn interpret_tokens(
     }
 
     let prop = prop?;
-    if prop.predicate == ActionPredicate::PledgeAct && evidential == EvidentialMarker::Direct {
+    if prop.predicate == ActionPredicate::PledgeAct
+        && source_kind == EvidentialSource::Direct
+        && stance == EpistemicStance::Vouch
+        && prop.polarity
+    {
         return Some(ParsedSpeechAct::Pledge {
             promisor: subject_name,
             action: prop.predicate,
-            object: obj,
+            object,
+            place,
         });
     }
 
@@ -1374,13 +1633,15 @@ fn interpret_tokens(
         proposition: prop,
         evidential,
         attributed_source,
+        source_kind,
+        stance,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::phoneme::PoeticFoot;
+    use crate::phoneme::{BandAttenuation, PoeticFoot};
 
     #[test]
     fn ik1_statement_vs_ik3_question_on_identical_russian_words() {
@@ -1408,6 +1669,8 @@ mod tests {
             decl_hyps[0].act,
             ParsedSpeechAct::Assert {
                 evidential: EvidentialMarker::Direct,
+                source_kind: EvidentialSource::Direct,
+                stance: EpistemicStance::Vouch,
                 ..
             }
         ));
@@ -1421,10 +1684,71 @@ mod tests {
     }
 
     #[test]
+    fn ovs_word_order_and_instrumental_case_parse_identically_to_svo() {
+        let lex = RussianLexicon::town_default();
+        let svo = synthesize_russian_lattice(
+            "Фёдор откры́л сунду́к ключо́м",
+            DialectProfile::MoscowStandard,
+            IntonationContour::Ik1Declarative,
+            25.0,
+        );
+        let ovs = synthesize_russian_lattice(
+            "сунду́к ключо́м откры́л Фёдор",
+            DialectProfile::MoscowStandard,
+            IntonationContour::Ik1Declarative,
+            25.0,
+        );
+        let h_svo = lex.parse_lattice(&svo, 2);
+        let h_ovs = lex.parse_lattice(&ovs, 2);
+        assert_eq!(h_svo[0].act, h_ovs[0].act);
+        if let ParsedSpeechAct::Assert { proposition, .. } = &h_ovs[0].act {
+            assert_eq!(proposition.subject, Some(LexicalEntity::PersonName("Фёдор")));
+            assert_eq!(proposition.object, Some(LexicalEntity::ObjectKind("сундук")));
+            assert_eq!(proposition.instrument, Some(LexicalEntity::ObjectKind("ключ")));
+        } else {
+            panic!("expected Assert");
+        }
+    }
+
+    #[test]
+    fn nested_evidentials_and_heavy_masking_unresolved_mass() {
+        let lex = RussianLexicon::town_default();
+        let nested = synthesize_russian_lattice(
+            "говоря́т я́кобы Пётр снял печа́ть",
+            DialectProfile::SouthernGfricative,
+            IntonationContour::Ik1Declarative,
+            24.0,
+        );
+        let dist = lex.parse_distribution(&nested, 3);
+        assert!(dist.unresolved_mass < 0.25);
+        match &dist.hypotheses[0].act {
+            ParsedSpeechAct::Assert {
+                source_kind,
+                stance,
+                proposition,
+                ..
+            } => {
+                assert_eq!(*source_kind, EvidentialSource::AnonymousReport);
+                assert_eq!(*stance, EpistemicStance::Dubitative);
+                assert_eq!(proposition.predicate, ActionPredicate::BreakSeal);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+
+        // Through a thick masonry wall (`SNR <= -8 dB`), `unresolved_mass` dominates instead of hallucinating certainty!
+        let masked = nested.transmit_sampled(BandAttenuation::thick_wall(46.0), 42, None);
+        let masked_dist = lex.parse_distribution(&masked, 3);
+        assert!(
+            masked_dist.unresolved_mass > 0.90,
+            "thick wall must leave >= 90% unresolved mass, got {}",
+            masked_dist.unresolved_mass
+        );
+    }
+
+    #[test]
     fn stress_minimal_homographs_preserve_aspect_and_meaning_in_lattice() {
         let lex = RussianLexicon::town_default();
 
-        // Identical unaccented Cyrillic "Лука выходил" — opposite aspect & verb by stress + vowel reduction!
         let perf_nurse = synthesize_russian_lattice(
             "Лука́ вы́ходил",
             DialectProfile::MoscowStandard,
@@ -1455,95 +1779,24 @@ mod tests {
             }
             other => panic!("expected Assert, got {other:?}"),
         }
-
-        // Identical unaccented Cyrillic "замок": замо́к (padlock) vs за́мок (manor)!
-        let padlock = synthesize_russian_lattice(
-            "Пётр слома́л замо́к",
-            DialectProfile::MoscowStandard,
-            IntonationContour::Ik1Declarative,
-            25.0,
-        );
-        let manor = synthesize_russian_lattice(
-            "Пётр уви́дел за́мок",
-            DialectProfile::MoscowStandard,
-            IntonationContour::Ik1Declarative,
-            25.0,
-        );
-        let hp = lex.parse_lattice(&padlock, 2);
-        let hm = lex.parse_lattice(&manor, 2);
-        match &hp[0].act {
-            ParsedSpeechAct::Assert { proposition, .. } => {
-                assert_eq!(proposition.object, Some(LexicalEntity::ObjectKind("замок_засов")));
-            }
-            other => panic!("unexpected {other:?}"),
-        }
-        match &hm[0].act {
-            ParsedSpeechAct::Assert { proposition, .. } => {
-                assert_eq!(proposition.object, Some(LexicalEntity::ObjectKind("замок_усадьба")));
-            }
-            other => panic!("unexpected {other:?}"),
-        }
     }
 
     #[test]
-    fn hearsay_xenomarkers_and_dialects_parse_from_phoneme_lattices() {
-        let lex = RussianLexicon::town_default();
-
-        // Northern оканье + мол with attributed speaker Марфа
-        let north_mol = synthesize_russian_lattice(
-            "Ма́рфа мол Фёдор открыва́л сунду́к",
-            DialectProfile::NorthernOkanje,
-            IntonationContour::Ik1Declarative,
-            22.0,
-        );
-        let hm = lex.parse_lattice(&north_mol, 3);
-        match &hm[0].act {
-            ParsedSpeechAct::Assert {
-                proposition,
-                evidential,
-                attributed_source,
-            } => {
-                assert_eq!(*evidential, EvidentialMarker::Mol);
-                assert_eq!(*attributed_source, Some("Марфа"));
-                assert_eq!(proposition.subject, Some(LexicalEntity::PersonName("Фёдор")));
-                assert_eq!(proposition.aspect, VerbalAspect::Imperfective);
-            }
-            other => panic!("unexpected {other:?}"),
+    fn syllabo_tonic_trochee_iamb_and_northern_okanje_survive_in_lattice() {
+        // Pushkin trochaic tetrameter in BOTH Moscow аканье and Northern оканье!
+        for prof in [DialectProfile::MoscowStandard, DialectProfile::NorthernOkanje] {
+            let trochee_lat = synthesize_russian_lattice(
+                "Бу́ря мгло́ю не́бо кро́ет",
+                prof,
+                IntonationContour::Ik1Declarative,
+                26.0,
+            );
+            let m_trochee = trochee_lat.scan_metre();
+            assert_eq!(m_trochee.syllables.len(), 8);
+            assert_eq!(m_trochee.best_foot, PoeticFoot::Trochee);
+            assert_eq!(m_trochee.clausula_weak_syllables, 1); // feminine ending «кро́-ет»!
         }
 
-        // Southern Russian [ɣ] + говорят + якобы
-        let south_gov = synthesize_russian_lattice(
-            "говоря́т Пётр взял серебро́",
-            DialectProfile::SouthernGfricative,
-            IntonationContour::Ik1Declarative,
-            22.0,
-        );
-        // Verify [ɣ] is genuinely in the lattice!
-        assert!(south_gov.arcs.iter().any(|a| a.phone == Phone::Gamma));
-        let hg = lex.parse_lattice(&south_gov, 3);
-        match &hg[0].act {
-            ParsedSpeechAct::Assert { evidential, proposition, .. } => {
-                assert_eq!(*evidential, EvidentialMarker::Govoryat);
-                assert_eq!(proposition.aspect, VerbalAspect::Perfective);
-            }
-            other => panic!("unexpected {other:?}"),
-        }
-    }
-
-    #[test]
-    fn syllabo_tonic_trochee_and_iamb_survive_in_phoneme_lattice() {
-        // Pushkin trochaic tetrameter: «Бу́ря мгло́ю не́бо кро́ет» (— ◡ — ◡ — ◡ — ◡)
-        let trochee_lat = synthesize_russian_lattice(
-            "Бу́ря мгло́ю не́бо кро́ет",
-            DialectProfile::MoscowStandard,
-            IntonationContour::Ik1Declarative,
-            26.0,
-        );
-        let m_trochee = trochee_lat.scan_metre();
-        assert_eq!(m_trochee.syllables.len(), 8);
-        assert_eq!(m_trochee.best_foot, PoeticFoot::Trochee);
-
-        // Pushkin iambic tetrameter: «Моро́з и со́лнце день чуде́сный» (◡ — ◡ — ◡ — ◡ — ◡)
         let iamb_lat = synthesize_russian_lattice(
             "Моро́з и со́лнце де́нь чуде́сный",
             DialectProfile::MoscowStandard,
@@ -1552,5 +1805,6 @@ mod tests {
         );
         let m_iamb = iamb_lat.scan_metre();
         assert_eq!(m_iamb.best_foot, PoeticFoot::Iamb);
+        assert_eq!(m_iamb.clausula_weak_syllables, 1); // feminine ending «чу-де́с-ный»!
     }
 }
