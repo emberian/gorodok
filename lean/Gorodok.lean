@@ -28,3 +28,11 @@ open Gorodok
 /-- info: 'Gorodok.top1_only_audit_escalates_unbacked_claim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms top1_only_audit_escalates_unbacked_claim
+
+/-- info: 'Gorodok.Dist.lr_of_atoms' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Dist.lr_of_atoms
+
+/-- info: 'Gorodok.listener_decision_dpi' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms listener_decision_dpi

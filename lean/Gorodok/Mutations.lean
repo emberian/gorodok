@@ -2,8 +2,7 @@ import Gorodok.ChannelDPI
 
 namespace Gorodok
 
-/-- One acoustic experiment. Both exits use the same lattice, including the
-    integrated-away unresolved paths. -/
+/-- Rank resolved interpretations by unconditional mass on the received lattice. -/
 def strongest (c : Channel) (l : Lattice) : Option Reading :=
   (c.Parse l).support.foldr (fun p acc => match p with
     | .unresolved => acc
@@ -60,5 +59,39 @@ def passes (gate : Gate) : Bool :=
 
 #guard passes auditAllCitable
 #guard !passes auditTop1Only
+
+/-- Same bad citation, this time honestly accounted for in the speaker's log. -/
+example :
+    let e := Evidence.hear castleEvidence
+      ⟨splitParonym, ⟨⟨.castle, .direct⟩, 1, by decide, by decide⟩,
+       true, true, .ambiguous, ⟨.lock, .direct⟩⟩ (some 17)
+    Admitted auditAllCitable e ∧ e.physical .lock .namedReport < e.licensed .lock .namedReport ∧
+      e.auditLog = [⟨false, 17⟩] := by
+  dsimp only
+  simp only [Admitted, castleEvidence]
+  decide +kernel
+
+/-- A lawful two-hop relay with a quarter of each speech row unresolved. -/
+private def relayChannel : Channel := {
+  Realize := fun u => .pure (if u.intended.depth = .direct then .firstStress else .lastStress)
+  AcousticZipa := fun
+    | .silence => .pure .noise | .firstStress => .pure .clear | .lastStress => .pure .ambiguous
+  Parse := fun l => if l = .noise then .pure .unresolved else
+    .mix ⟨3/4, 1/4, by decide +kernel, by decide +kernel, by decide +kernel⟩
+      (.pure (.assertion ⟨.castle, if l = .clear then .direct else .namedReport⟩)) (.pure .unresolved)
+}
+
+private def firstRelay := Evidence.hear castleEvidence
+  ⟨relayChannel, ⟨⟨.castle, .direct⟩, 1, by decide, by decide⟩, true, true, .clear, ⟨.castle, .direct⟩⟩ none
+private def secondRelay := Evidence.hear firstRelay
+  ⟨relayChannel, ⟨⟨.castle, .namedReport⟩, 3/4, by decide +kernel, by decide +kernel⟩,
+    false, false, .ambiguous, ⟨.castle, .namedReport⟩⟩ none
+
+example : Admitted auditAllCitable secondRelay ∧ secondRelay.auditLog = [] ∧
+    secondRelay.licensed .castle .anonymousReport = 9/16 ∧
+    secondRelay.licensed .castle .namedReport = 0 ∧
+    secondRelay.physical .castle .anonymousReport = 9/16 := by
+  simp only [secondRelay, firstRelay, castleEvidence, Admitted]
+  decide +kernel
 
 end Gorodok

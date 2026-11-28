@@ -284,4 +284,19 @@ theorem physical_channel_lr (r : Resident) (a b : WorldState) (ratio : Rat)
     Dist.LRBound (experiment r steps a) (experiment r steps b) ratio :=
   Dist.postprocess_lr h _
 
+/-- Entrywise likelihood-ratio DPI for any final listener decision. The two
+    input hypotheses may be mixtures of worlds with correlated hidden facets. -/
+theorem listener_decision_dpi (r : Resident) (a b : Dist WorldState) (steps : List Send)
+    (ratio : Rat)
+    (input : ∀ x, (a.bind (observeKernel r)).mass x ≤ ratio * (b.bind (observeKernel r)).mass x)
+    (decision : Evidence → Bool) :
+    (a.bind (experiment r steps)).expect (fun e => if decision e then 1 else 0) ≤
+    ratio * (b.bind (experiment r steps)).expect (fun e => if decision e then 1 else 0) := by
+  let k (x : Percept) := replay steps (.seen r x)
+  have physicalLR := Dist.lr_of_atoms _ _ ratio input
+  have transported := Dist.postprocess_lr physicalLR k
+  have result := transported (fun e => if decision e then 1 else 0)
+    (fun _ => by split <;> decide)
+  simpa only [Dist.expect_bind, experiment, Dist.comp, k] using result
+
 end Gorodok
