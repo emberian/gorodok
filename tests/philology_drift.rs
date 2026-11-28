@@ -54,3 +54,54 @@ fn final_fricative_and_inflection_are_word_local_and_syncope_changes_length() {
         assert!((mass(&s, src, dst) - p).abs() < 1e-5, "{src} → {dst}");
     }
 }
+
+use gorodok::phoneme::BandAttenuation;
+
+fn hearth() -> BandAttenuation { BandAttenuation::open_distance(1.9, 39.0) }
+fn wind() -> BandAttenuation { BandAttenuation::open_distance(2.1, 44.0) }
+
+#[test]
+fn twelve_generations_reperform_the_heard_memory() {
+    assert_eq!(CORPUS.len(), 6);
+    for (valley, channel, seed) in [
+        (Valley::North, hearth(), 1100),
+        (Valley::South(Vocalism::Zhizdra), wind(), 2200),
+    ] {
+        let tradition = Tradition::new(valley);
+        for (i, charm) in CORPUS.iter().chain([&RIDGE]).enumerate() {
+            let founder = read_score(charm.score).unwrap();
+            let law = CharmLaw::measure(&founder);
+            assert_eq!(law.beats.len(), 2);
+            assert!(law.works(&founder));
+            let history = tradition.chain(&founder, 12, channel, seed + i as u64);
+            let mut curve = String::new();
+            let mut syllables = Vec::new();
+            for hop in &history {
+                hop.heard.validate().unwrap();
+                curve.push(if law.works(&hop.memory) { '+' } else { '.' });
+                syllables.push(hop.memory.iter().filter(|s| s.phone.is_vowel()).count());
+            }
+            println!("{valley:?} {} {curve} {syllables:?}", charm.title);
+            assert_eq!(history.len(), 12);
+            if charm.title == RIDGE.title {
+                assert_ne!(history[0].memory, founder);
+                assert_ne!(history[0].memory, history[11].memory);
+            }
+        }
+    }
+}
+
+#[test]
+fn efficacy_requires_resonance_beat_and_repeated_onset_independently() {
+    let score = read_score("tɕˈaʂa tɕˈaʂa").unwrap();
+    let law = CharmLaw::measure(&score);
+    for (broken, tests) in [
+        ("tɕˈoʂa tɕˈaʂa", (false, true, true)),
+        ("tɕˈaʂaa tɕˈaʂa", (true, false, true)),
+        ("tsˈaʂa tsˈaʂa", (true, true, false)),
+    ] {
+        let measured = CharmLaw::measure(&read_score(broken).unwrap());
+        assert_eq!((law.resonance == measured.resonance, law.beats == measured.beats,
+            law.alliteration == measured.alliteration), tests);
+    }
+}

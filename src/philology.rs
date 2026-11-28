@@ -1,7 +1,11 @@
 //! Oral transmission and comparative reconstruction over stressed phone strings.
 //! The two valleys model selected isoglosses. See `docs/PHILOLOGY_DRIFT.md`.
-use crate::phoneme::Phone;
+use crate::phoneme::{
+    ArcProsody, BandAttenuation, LatticeArc, LatticeNode, NodeId, Phone, PhonemeLattice,
+};
 use rustfst::algorithms::compose::compose;
+use rustfst::algorithms::determinize::determinize;
+use rustfst::algorithms::rm_epsilon::rm_epsilon;
 use rustfst::prelude::*;
 
 /// Negative natural logarithms of path probabilities. Zero is the epsilon label.
@@ -63,6 +67,8 @@ pub fn read_score(ipa: &str) -> Result<Vec<Segment>, String> {
     let mut rest = ipa;
     let mut verse = Vec::new();
     while !rest.is_empty() {
+        // A tie separator disambiguates touching stops/fricatives from affricates.
+        if let Some(after) = rest.strip_prefix('·') { rest = after; continue; }
         let stressed = rest.starts_with('ˈ');
         if stressed { rest = &rest['ˈ'.len_utf8()..]; }
         let (token, phone, origin) = if rest.starts_with('ѣ') {
@@ -322,5 +328,208 @@ pub fn log_mass(f: &Lattice, reading: &[Segment]) -> f32 {
     match matched.start() {
         None => f32::NEG_INFINITY,
         Some(start) => -shortest_distance(&matched, true).unwrap()[start as usize].value(),
+    }
+}
+
+/// One path per distinct string. Determinization sums parallel explanations in LogWeight.
+fn readings(mut f: Lattice) -> Lattice {
+    rm_epsilon(&mut f).unwrap();
+    let mut out: Lattice = determinize(&f).unwrap();
+    top_sort(&mut out).expect("finite recordings have acyclic reading lattices");
+    tr_sort(&mut out, ILabelCompare {});
+    out
+}
+
+fn best_string(f: &Lattice) -> Option<Vec<Segment>> {
+    // f has one path per reading and topologically ordered states. Break exact
+    // ties lexicographically, including the empty suffix before any extension.
+    let mut cost = vec![f32::INFINITY; f.num_states()];
+    let mut next = vec![None; f.num_states()];
+    for i in (0..f.num_states()).rev() {
+        let state = i as StateId;
+        if let Some(w) = f.final_weight(state).unwrap() { cost[i] = *w.value(); }
+        for tr in f.get_trs(state).unwrap().trs() {
+            let candidate = tr.weight.value() + cost[tr.nextstate as usize];
+            if candidate < cost[i] {
+                cost[i] = candidate;
+                next[i] = Some((tr.olabel, tr.nextstate));
+            }
+        }
+    }
+    let mut at = f.start()? as usize;
+    if !cost[at].is_finite() { return None; }
+    let mut verse = Vec::new();
+    while let Some((label, to)) = next[at] {
+        verse.push(Segment::from_label(label));
+        at = to as usize;
+    }
+    Some(verse)
+}
+
+fn draw_seed(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    let mut n = *state;
+    n = (n ^ (n >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    n = (n ^ (n >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    n ^ (n >> 31)
+}
+
+fn sample(f: &Lattice, rng: &mut u64) -> Vec<Segment> {
+    let suffix = shortest_distance(f, true).unwrap();
+    let mut at = f.start().expect("a memory always has a pronunciation");
+    let mut spoken = Vec::new();
+    loop {
+        let total = *suffix[at as usize].value();
+        let unit = ((draw_seed(rng) >> 11) as f64) / ((1_u64 << 53) as f64);
+        let mut residual = unit;
+        let arcs = f.get_trs(at).unwrap();
+        let mut choice = None;
+        for tr in arcs.trs() {
+            residual -= ((total - tr.weight.value() - suffix[tr.nextstate as usize].value()) as f64).exp();
+            if residual < 0.0 { choice = Some(tr); break; }
+        }
+        // Final weight occupies the rest of the unit interval. Allow rounding
+        // of arc weights to leave a tiny residual in non-final states.
+        match choice.or_else(|| if f.final_weight(at).unwrap().is_none() { arcs.trs().last() } else { None }) {
+            None => break,
+            Some(tr) => {
+                spoken.push(Segment::from_label(tr.olabel));
+                at = tr.nextstate;
+            }
+        }
+    }
+    spoken
+}
+
+/// Render a fresh voice at the source SNR. Adjacent surviving phones meet in
+/// time, so a lost syllable occupies zero frames in the next performance.
+fn voice(spoken: &[Segment]) -> PhonemeLattice {
+    let mut nodes = vec![LatticeNode { frame_20ms: 0 }];
+    let mut arcs = Vec::new();
+    let mut frame = 0u16;
+    for &s in spoken {
+        let p = s.phone;
+        let prosody = match p {
+            Phone::WordBreak => ArcProsody::zero_word_break(),
+            Phone::PhraseBreak => ArcProsody { duration_ms: 160, ..ArcProsody::zero_word_break() },
+            _ if s.stressed => ArcProsody { energy_db: -12.0, pitch_st: Some(3.0), ..ArcProsody::neutral_vowel(140) },
+            _ if p.is_vowel() => ArcProsody::neutral_vowel(60),
+            _ => ArcProsody::neutral_consonant(60, p.is_voiced()),
+        };
+        frame = frame.checked_add(prosody.duration_ms / 20).expect("performance exceeds the 50 Hz lattice clock");
+        let src = (nodes.len() - 1) as u16;
+        nodes.push(LatticeNode { frame_20ms: frame });
+        arcs.push(LatticeArc { src: NodeId(src), dst: NodeId(src + 1), phone: p, log_prob: 0.0, prosody });
+    }
+    PhonemeLattice { nodes, arcs, total_frames: frame, snr_db: 28.0, retained_mass: 1.0 }
+}
+
+/// Convert every acoustic hypothesis with its own span and posterior. Duration
+/// is the audible stress cue in this voice. The decoder has no lexical metadata.
+pub fn recording(heard: &PhonemeLattice) -> Lattice {
+    let mut f = Lattice::new();
+    for _ in &heard.nodes { f.add_state(); }
+    if heard.nodes.is_empty() || heard.retained_mass <= 0.0 { return f; }
+    f.set_start(heard.start_node().0.into()).unwrap();
+    f.set_final(heard.end_node().0.into(), -heard.retained_mass.ln()).unwrap();
+    for arc in &heard.arcs {
+        let mut s = Segment::plain(arc.phone);
+        s.stressed = s.phone.is_vowel() && arc.prosody.duration_ms >= 100;
+        f.add_tr(arc.src.0.into(), Tr::new(s.label(), s.label(), -arc.log_prob, arc.dst.0.into())).unwrap();
+    }
+    f
+}
+
+/// A single handover. Only `memory` goes into the next speaker.
+pub struct Passage {
+    pub spoken: Vec<Segment>,
+    pub heard: PhonemeLattice,
+    pub memory: Vec<Segment>,
+}
+
+impl Tradition {
+    pub fn pass(&self, memory: &[Segment], channel: BandAttenuation, mut seed: u64) -> Passage {
+        let spoken = sample(&readings(self.pronunciation(memory)), &mut seed);
+        let heard = voice(&spoken).transmit_sampled(channel, draw_seed(&mut seed), None);
+        let memory = best_string(&readings(self.hear(&recording(&heard)))).expect("listener has a reading");
+        Passage { spoken, heard, memory }
+    }
+
+    pub fn chain(&self, founder: &[Segment], generations: usize, channel: BandAttenuation, mut seed: u64) -> Vec<Passage> {
+        let mut history: Vec<Passage> = Vec::with_capacity(generations);
+        for _ in 0..generations {
+            let memory = history.last().map_or(founder, |p| &p.memory[..]);
+            history.push(self.pass(memory, channel, draw_seed(&mut seed)));
+        }
+        history
+    }
+}
+
+/// Founding performances. Modern spelling, performance stresses, line breaks
+/// and broad pre-dialect scores are editorial. See the source key in the notes.
+pub struct Charm {
+    pub title: &'static str,
+    pub words: &'static str,
+    pub score: &'static str,
+}
+
+pub const CORPUS: &[Charm] = &[
+    Charm { title: "Жилочки", words: "Из каждой жилочки,\nиз каждой косточки.",
+        score: "iskˈaʐdoj ʐˈɨlotɕkʲi\niskˈaʐdoj kˈostotɕkʲi" },
+    Charm { title: "Четыре зари", words: "Заря Дарья, заря Марья,\nзаря Катерина, заря Маремьяна.",
+        score: "zarʲˈa dˈarʲja zarʲˈa mˈarʲja\nzarʲˈa katʲerʲˈina zarʲˈa marʲemʲjˈana" },
+    Charm { title: "Кочеток", words: "Кочеток серый,\nкочеток пёстрый.",
+        score: "kotɕetˈok sʲˈѣrɨj\nkotɕetˈok pʲˈostrɨj" },
+    Charm { title: "Оратай", words: "Едет Микула по чисту полю,\nорёт оратай во чистом поле.",
+        score: "jˈѣdʲet³ mʲikˈula potɕˈistu pˈolʲu\norʲˈot³ orˈataj votɕˈistom pˈolʲe" },
+    Charm { title: "Соловей", words: "Свищет-то Соловей по соловьему,\nкричит злодей-разбойник по звериному.",
+        score: "svʲˈiɕːetto solovʲˈej posolovʲjˈemu\nkrʲitɕˈit³ zlodʲˈej razbˈojnʲik pozvʲerʲˈinomu" },
+    Charm { title: "Садко", words: "Отрезал хлеба великой сукрой,\nа и солью насолил.",
+        score: "otrʲˈezal xlʲˈѣba vʲelʲˈikoj sˈukroj\nai sˈolʲju nasolʲˈil" },
+];
+
+/// A composed working couplet for the ridge crossing, alongside the six
+/// collected excerpts. Both affricates, both low back vowels, a dactylic close.
+pub const RIDGE: Charm = Charm {
+    title: "Чаша", words: "Чаша царицы,\nчаша под золотом.",
+    score: "tɕˈaʂa tsarʲˈitsɨ\ntɕˈaʂa pod·zˈolotom",
+};
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct CharmLaw {
+    /// One accentual grid per verse. Its prefix gives the pickups and inter-ictus
+    /// intervals, and its suffix counts weak beats after the final ictus.
+    pub beats: Vec<Vec<bool>>,
+    pub resonance: Vec<Phone>,
+    /// Repeated consonants immediately before syllable nuclei, in sounding order.
+    pub alliteration: Vec<Phone>,
+}
+
+impl CharmLaw {
+    pub fn measure(verse: &[Segment]) -> Self {
+        use std::collections::BTreeMap;
+        let mut beats = vec![Vec::new()];
+        let mut resonance = Vec::new();
+        let mut onsets = Vec::new();
+        let mut counts = BTreeMap::new();
+        let mut previous = None;
+        for s in verse {
+            if s.phone == Phone::PhraseBreak { beats.push(Vec::new()); }
+            if s.phone.is_vowel() {
+                beats.last_mut().unwrap().push(s.stressed);
+                if s.stressed { resonance.push(s.phone); }
+                if let Some(p) = previous {
+                    onsets.push(p);
+                    *counts.entry(p).or_insert(0usize) += 1;
+                }
+            }
+            previous = (s.phone.is_segmental() && !s.phone.is_vowel()).then_some(s.phone);
+        }
+        onsets.retain(|p| counts[p] >= 2);
+        Self { beats, resonance, alliteration: onsets }
+    }
+
+    pub fn works(&self, performance: &[Segment]) -> bool {
+        *self == Self::measure(performance)
     }
 }
