@@ -1,7 +1,202 @@
 use gorodok::epistemic::AuditGrade;
 use gorodok::town::run_berezovka_incident;
 
+use gorodok::audio::{realize_utterance, AudioResult, Barrier, Models, RoomChannel, Wave};
+use gorodok::epistemic::{reply_to, EpistemicAuditor};
+use gorodok::percept::{PerceptObservation, RelativeDirection};
+use gorodok::phoneme::{IntonationContour, PhonemeLattice};
+use gorodok::russian::ParseDistribution;
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
+
+const HELP:&str="gorodok inspect-berezovka\ngorodok speak --models-dir DIR --to NAME --wav FILE [--out-wav FILE]\ngorodok synth-question --models-dir DIR --text TEXT --out FILE";
+
 fn main() {
+    if let Err(e) = run() {
+        eprintln!("gorodok: {e}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> AudioResult<()> {
+    let mut args = std::env::args().skip(1);
+    let command = args.next().unwrap_or_else(|| "inspect-berezovka".into());
+    let allowed: &[&str] = match command.as_str() {
+        "inspect-berezovka" if args.len() == 0 => {
+            inspect();
+            return Ok(());
+        }
+        "--help" | "-h" => {
+            println!("{HELP}");
+            return Ok(());
+        }
+        "speak" => &["--models-dir", "--to", "--wav", "--out-wav"],
+        "synth-question" => &["--models-dir", "--text", "--out"],
+        _ => return Err(HELP.into()),
+    };
+    let mut flags = BTreeMap::new();
+    while let Some(flag) = args.next() {
+        if !allowed.contains(&flag.as_str()) {
+            return Err(format!("unknown option {flag}\n{HELP}").into());
+        }
+        let value = args
+            .next()
+            .ok_or_else(|| format!("missing value for {flag}"))?;
+        if flags.insert(flag, value).is_some() {
+            return Err("duplicate option".into());
+        }
+    }
+    let get = |key: &str| {
+        flags
+            .get(key)
+            .map(String::as_str)
+            .ok_or_else(|| format!("missing {key}"))
+    };
+    let dir = flags
+        .get("--models-dir")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("GORODOK_MODELS_DIR").map(PathBuf::from))
+        .ok_or("missing --models-dir or GORODOK_MODELS_DIR")?;
+    let mut models = Models::open(&dir)?;
+    if command == "synth-question" {
+        let text = get("--text")?;
+        let wh = text
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim_matches(|c: char| !c.is_alphabetic() && c != '\u{301}')
+            .replace(['\u{301}', '+'], "")
+            .to_lowercase();
+        let contour = if !text.trim_end().ends_with('?') {
+            IntonationContour::Ik1Declarative
+        } else if [
+            "кто",
+            "где",
+            "когда",
+            "как",
+            "чем",
+            "откуда",
+            "что",
+            "почему",
+        ]
+        .contains(&wh.as_str())
+        {
+            IntonationContour::Ik2WhOrEmphasis
+        } else {
+            IntonationContour::Ik3PolarQuestion
+        };
+        let path = Path::new(get("--out")?);
+        let wave = models.perform(text, "xenia", contour)?;
+        wave.write(path)?;
+        println!(
+            "{} Hz mono, {} samples → {}",
+            wave.rate,
+            wave.samples.len(),
+            path.display()
+        );
+        return Ok(());
+    }
+
+    let wave = Wave::read(Path::new(get("--wav")?))?;
+    let name = get("--to")?;
+    let mut world = run_berezovka_incident().world;
+    let profile = world
+        .residents
+        .values()
+        .find(|r| r.name.to_lowercase() == name.to_lowercase() || r.id.0.to_string() == name)
+        .cloned()
+        .ok_or_else(|| format!("unknown resident {name}; use the Russian name or numeric ID"))?;
+    let (incoming, median_hz) = models.listen(&wave, RelativeDirection::SameRoom)?;
+    let seq = world
+        .hear_visitor(profile.id, incoming.lattice, incoming.voice)
+        .map_err(|e| format!("{e:?}"))?;
+    let log = world.visible_percepts(profile.id);
+    let PerceptObservation::Speech { lattice, .. } = &log[seq.0 as usize].observation else {
+        unreachable!()
+    };
+    println!(
+        "{} heard percept #{} · median F0 {:?} Hz",
+        profile.name, seq.0, median_hz
+    );
+    let heard = world.lexicon.parse_distribution(lattice, usize::MAX);
+    trace(lattice, &heard);
+    let memory = world.build_private_memory(profile.id);
+    let proposal = reply_to(log, &memory, &world.lexicon, profile.dialect, &heard);
+    println!(
+        "Reply intent {:?}\nWarrant {:?}",
+        proposal.act, proposal.mode
+    );
+    let dry = RoomChannel {
+        metres: 1.,
+        barrier: Barrier::Open,
+        noise_dbfs: f32::NEG_INFINITY,
+        seed: 0,
+    };
+    let (reply, rx) = realize_utterance(
+        &mut models,
+        log,
+        &world.lexicon,
+        &proposal,
+        profile.silero_voice,
+        dry,
+    )?;
+    let auth = EpistemicAuditor::verify_realization(
+        log,
+        &memory,
+        &world.lexicon,
+        profile.dialect,
+        &proposal,
+        rx,
+    )
+    .map_err(|e| format!("reply refused: {e:?}"))?;
+    println!(
+        "Reply «{}» · {} · {:?}",
+        world.lexicon.wording(&proposal.act).unwrap_or_default(),
+        profile.silero_voice,
+        auth.grade
+    );
+    trace(
+        &auth.lattice,
+        &world.lexicon.parse_distribution(&auth.lattice, usize::MAX),
+    );
+    if let Some(path) = flags.get("--out-wav") {
+        reply.write(Path::new(path))?;
+        println!("Reply WAV {path}");
+    }
+    Ok(())
+}
+
+fn trace(l: &PhonemeLattice, d: &ParseDistribution) {
+    println!(
+        "/{} / · {} frames at 50 Hz · {} nodes, {} arcs · retained {:.6} · unresolved {:.6}",
+        l.debug_best_ipa().trim(),
+        l.total_frames,
+        l.nodes.len(),
+        l.arcs.len(),
+        l.retained_mass,
+        d.unresolved_mass
+    );
+    let m = l.scan_metre();
+    println!("{:?} · {:?}", m.intonation, m.best_foot);
+    for s in m.syllables {
+        println!(
+            "  vowel [{}..{}] {:.0} ms, {:.1} dBFS, F0 {:?} st, Δ {:+.2} st",
+            s.start_frame, s.end_frame, s.duration_ms, s.energy_db, s.pitch_st, s.pitch_slope_st
+        );
+    }
+    for h in &d.hypotheses {
+        println!(
+            "  {:.6} «{}» {:?}",
+            h.posterior,
+            h.surface_words.join(" "),
+            h.act
+        );
+    }
+}
+
+fn inspect() {
     let rep = run_berezovka_incident();
     let c = &rep.conservation;
 
