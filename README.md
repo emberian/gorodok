@@ -2,12 +2,39 @@
 
 A small Russian town you talk to: residents who can only say what they saw, were told, or worked out.
 
-A persistent place with a dozen inhabitants and a record of events underneath. Each resident knows only what it witnessed, was told, or deduced, and can colour, evade or lie on the record but cannot state what is outside that. You speak Russian to them, aloud; aspect and the hearsay particles (мол, якобы, говорят) matter because they are how you find out who saw what. Later: spells as oral poetry that drifts between valleys.
+A persistent place with a dozen inhabitants and a content-addressed causal event record underneath. Each resident sees only its own append-only log of sensory cues and spoken **50 Hz IPA phoneme lattices** (never orthographic transcripts or global event IDs), and can colour, evade, report hearsay with Russian xenomarkers (`мол`, `дескать`, `говорят`, `якобы`, `оказывается`), or commit an episode-anchored `LoggedLie`—but is blocked by the kernel from stating or leaking world state outside what it witnessed, was told, or deduced.
 
-## Where things are
+---
 
-- `START.md`: the first hard problem and what to read first.
-- `sources/`: the finds this came from, as collected on 2026-11-27 in [nextember](https://github.com/emberian/nextember). Quoted posts are primary; the commentary around them is not.
-- `TERMINAL.md`: how to start a working session here.
+## What is built
 
-Nothing here has been built yet. Every outside fact in `sources/` is unchecked until a file here says who checked it and against what.
+| File | Role |
+|---|---|
+| [`src/hash.rs`](src/hash.rs) | Zero-dependency FIPS 180-4 SHA-256 and length-framed canonical encoders for `EventId`s and `ObservationSeal` hash chains. |
+| [`src/phoneme.rs`](src/phoneme.rs) | 50 Hz IPA `PhonemeLattice`s (ZIPA CR-CTC geometry), multi-frame CTC run extraction with explicit `retained_mass`, `BandAttenuation` + seeded channel-cue sampling & Bayes listener decoding (`transmit_sampled`), context-sensitive `SoundChangeTransducer`s, and direct lattice scansion (`scan_metre` across Russian syllabo-tonic feet, *дольник*, *былинный стих*, clausulae, and acoustic rhyme). |
+| [`src/russian.rs`](src/russian.rs) | Multi-dialect Russian G2P (`MoscowStandard` *аканье*/*иканье*, `NorthernOkanje` `[ɔ]`, `SouthernGfricative` `[ɣ]` + strong *яканье*, `Learner` accent confusions), Bryzgunova **ИК-1 / ИК-2 / ИК-3** intonation contours, proclitic sandhi, SVO/OVS case-role resolution, stress-minimal homograph pairs (`вы́ходил`/`выходи́л`, `замо́к`/`за́мок`), decomposed `(EvidentialSource, EpistemicStance)` xenomarkers, and `ParseDistribution` preserving `unresolved_mass`. |
+| [`src/ledger.rs`](src/ledger.rs) | Versioned world store enforcing `ConservationClass` invariants (total wax across `WaxStock`, intact `SealFacet::Sealed`, and `WaxRemnant`, plus silver kopeks and hardware signatures), pure-physics key-bitting and cord-nick mechanics decoupled from institutional `RightEntry` grants, non-sticky bell-deadline `ObligationEntry` settlement, and `ReadSnapshot` enforcing the Declared-Reads Law (`LedgerRefusal::UndeclaredRead`). |
+| [`src/percept.rs`](src/percept.rs) | Two-faced `SealedPercept` separating ID-free `InhabitantPercept` cues and gap-free viewer-local `PerceptSeq` / `MentionId` tokens from engine-private `ObservationSeal`s, optical/instrument resolution gates (`SealLoupe`, `Lantern`, face clarity), and pure-fold `PrivateMemory` (`TrackHypothesis` posteriors and mirative `оказывается` surprise tracking). |
+| [`src/epistemic.rs`](src/epistemic.rs) | Pure local `EpistemicAuditor::verify_utterance` over `&[InhabitantPercept]` (zero `World` access): enforces referent and measured-facet closure, aspectual sufficiency (`Attempt` percepts license НСВ `открыва́л` and negated СВ `не откры́л` while refusing СВ `откры́л` and negated НСВ `не открыва́л`), polar-question vs. assertion testimony gates, hearsay non-escalation, `LoggedLie` edit commitments, and `Recite` phonetic-drift / anti-smuggling checks. |
+| [`src/world.rs`](src/world.rs) | Content-addressed `CausalEvent` DAG executing the fixed 12-verb basis (`Move`, `Take`, `Put`, `Alter`, `Inspect`, `GrantRight`, `Pledge`, `Fulfill`, `Assert`, `Ask`, `Evade`, `Recite`) + environmental church bells, uniform `observe_event` sensory propagation, `causal_sources`, `indistinguishable`, and `replay_without_event` counterfactual witness erasure. |
+| [`docs/SOURCES.md`](docs/SOURCES.md) | Primary-source verification of every outside claim in `START.md` and `sources/` (Crawford's Storytron post-mortems, Mixon's *Shattertown Sky*, recovered SWAT v1.3 Java source, Park et al. 2023 Smallville, Lang 1999, MUD-Dev, ZIPA ACL 2025, Dobrovol'skij et al. 2026). |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Concrete data structures, byte/time costs, and named failure modes. |
+| [`HORSESHIT.md`](HORSESHIT.md) | Candid audit of what is still synthetic, simplified, or unproved here (synthesizer-calibrated prosody, 80-word lexicon, span-locked channel draws, scripted minds, cleartext host audit logs) and the exact external crates and formal bridges that replace each piece. |
+
+---
+
+## Directions & Sister Repositories
+
+`gorodok` sits at the intersection of several sibling projects and points toward four concrete next steps (see [`whatember`](https://github.com/emberian/whatember) for the broader workshop map and [`nextember`](https://github.com/emberian/nextember) for the research notes `sources/` grew out of):
+
+1. **Real Russian Audio In and Out (`ZIPA` ONNX + [`drussky`](https://github.com/emberian/drussky)):**
+   Replace synthetic lattice generation with live 16 kHz / 24 kHz audio by pairing `ZIPA-CR-NS-Small` ONNX inference (`ort` + `rubato` + `realfft` Fbank + pitch extraction, matching `drussky`'s pronunciation pipeline) on the listener/player side with `drussky`'s `rufren-speech` (`SileroLocal` explicit-stress `+` synthesis and `QwenLocal` contextual synthesis with SHA-256 WAV provenance) on the resident side. Convolve emitted speech waveforms directly through portal low-pass filters and rain noise so listener phoneme lattices emerge from actual degraded audio rather than a discrete confusion table.
+
+2. **Admitted World Laws & Constructive Refusals ([`minidregg`](https://github.com/emberian/minidregg) & [`delvetalk`](https://github.com/emberian/delvetalk)):**
+   In [`minidregg`](https://github.com/emberian/minidregg), every world change passes through a single Lean admission function (`World.admit`), and `world/station/SharedConsequences.obend` models station property/movement alongside an unchecked `Narrative` string. `gorodok` supplies the missing sensory and epistemic law for resident narratives: when `EpistemicAuditor` refuses an aspectual or evidential over-claim (`откры́л` СВ from an imperfective `Attempt` percept, or unmarked assertion from hearsay), Mini's `can --any` pattern can constructively return the strongest honest weakening (`открыва́л` НСВ, or `говоря́т ...`) that the speaker's percept log *does* admit.
+
+3. **Four-Substance Cells, Shielded Percept Logs & Forkable Worlds ([`dregg`](https://github.com/emberian/dregg)):**
+   [`dregg`](https://github.com/emberian/dregg) (*Dragon's Egg* / `breadstuffs`) factors kernel state into four substances (`value`, `state`, `authority`, `evidence`) and eight verbs, with `shield`/`unshield` predicate attestations, a witness-first `Court` organ, and `deos-matrix` rehydratable world-fork membranes. Mapping `gorodok` onto `dregg` lets kopeks and wax live in conserved `value`/`state`, station offices in revocable `authority`, and each resident's `PerceptLog` + `LieRecord` commitments inside **shielded `evidence` cells**—so a resident proves in zero knowledge that an utterance is either epistemically licensed by its private percept root or backed by a committed `LieRecord` nullifier, without revealing *which* until cross-examination or court opening. Counterfactual witness erasure (`replay_without_event`) becomes a shareable `deos` fork membrane.
+
+4. **Temporal Non-Interference Proofs, Open-Recursive Objects & Equilibrium Gossip ([`obend`](https://github.com/emberian/obend) & [`fn`](https://github.com/emberian/fn)):**
+   [`obend`](https://github.com/emberian/obend) proves static spatial non-interference (`Obend/Vault/FrustumMembrane.lean`) and redacted sensor-frame sealing (`Obend/Polis/EpiphanyCompositor.lean`), provides open-recursive `.obend` `spec`/`compose`/`fix` prototypes (eliminating Storytron/Erasmatron's per-verb script explosion), and formalizes Gelfond–Lifschitz equilibrium reasoning (`Obend/Reasons/UnifiedEquilibrium.lean`) and conflict-preserving patch graphs (`Obend/Doc/Merge.lean`). Mechanizing `gorodok`'s two-run temporal epistemic non-interference in Lean 4—guarded by `obend`'s `#tooth` mutation/non-vacuity checks and carried over [`fn`](https://github.com/emberian/fn)'s durable event logs—turns the Rust auditor invariants into machine-checked theorems while letting residents hold contradictory town rumours as explicit competing branches.
