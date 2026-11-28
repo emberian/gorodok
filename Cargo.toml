@@ -1,0 +1,10 @@
+[package]
+name = "gorodok"
+version = "0.1.0"
+edition = "2021"
+description = "Per-resident percept logs, 50 Hz IPA phoneme lattices, and Russian epistemic non-escalation over a causal world record"
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "gorodok"
+path = "src/bin/gorodok.rs"
