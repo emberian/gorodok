@@ -23,10 +23,16 @@ fn generated_world(seed:u64,edges:&[(u8,u8,bool)],hidden:Option<u8>)->World {
                 portal.place_a=PlaceId(1+u32::from(a)%6);
                 portal.place_b=PlaceId(1+(portal.place_a.0+u32::from(b)%5)%6);
                 portal.aperture=if open{ApertureState::Open}else{ApertureState::Closed};
-                if hidden.is_some(){continue;} // sealed, mutually disconnected rooms
+                if hidden.is_some(){
+                    if portal.id!=PORTAL_SHUTTER {continue;}
+                    portal.place_a=PLACE_KONTORA;
+                    portal.place_b=PLACE_GORNITSA;
+                    portal.aperture=ApertureState::Shuttered;
+                }
             }
             LedgerValue::ResidentPlace(place) if hidden.is_some() => {
                 *place=if key==LedgerKey::ResidentPlace(RES_PYOTR){PLACE_KONTORA}else{PLACE_KUZNITSA};
+                if key==LedgerKey::ResidentPlace(RES_DUNYA){*place=PLACE_GORNITSA;}
                 if key==LedgerKey::ResidentPlace(RES_NIKITA) && hidden!=Some(0){*place=PLACE_LAVKA;}
             }
             LedgerValue::Thing(t) if t.id==THING_BLANK_KEY && hidden.is_some() => {
@@ -114,9 +120,9 @@ proptest!{
         for (i,take) in actions.into_iter().enumerate(){
             let hidden=if take{WorldVerb::Take{item:THING_BLANK_KEY}}else{WorldVerb::Inspect{target:THING_LOCKSMITH_FILE,instrument:None}};
             action(&mut b,i as u64*100,RES_FYODOR,hidden).unwrap();
-            // Both hear the same subsequent *local* sound after B alone gained a hidden event.
+            // Both hear the same subsequent sound through a shutter after B alone gained a hidden event.
             let common=WorldVerb::Evade{proposal:speech("не зна́ю",UtteranceMode::NonAssertoric),responding_to:None};
-            for w in [&mut a,&mut b]{action(w,i as u64*100+1,RES_PYOTR,common.clone()).unwrap();}
+            for w in [&mut a,&mut b]{action(w,i as u64*100+1,RES_DUNYA,common.clone()).unwrap();}
             let la=a.visible_percepts(RES_PYOTR); let lb=b.visible_percepts(RES_PYOTR);
             prop_assert_eq!(la,lb);
             let va=ma.step(&la[ma.consumed()..],12+i as u64);

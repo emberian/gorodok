@@ -1599,7 +1599,9 @@ impl World {
                 self.current_day_part,
                 obs_place.sky_visible || matches!(ev.emission, PhysicalEmission::Bell { .. }),
             );
-            let channel_seed = mix_channel_seed(self.world_seed, ev.seq, rid.0);
+            // An inaudible event cannot advance the next local channel draw.
+            let local_seq = self.percept_logs[&rid].len() as u64;
+            let channel_seed = mix_channel_seed(self.world_seed, local_seq, rid.0);
 
             match &ev.emission {
                 PhysicalEmission::Bell {
@@ -2123,9 +2125,9 @@ fn compute_event_id(
     EventId(Digest32(h.finish().0))
 }
 
-fn mix_channel_seed(world_seed: u64, event_seq: u64, observer_id: u32) -> u64 {
+fn mix_channel_seed(world_seed: u64, local_seq: u64, observer_id: u32) -> u64 {
     let mut z = world_seed
-        ^ event_seq.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+        ^ local_seq.wrapping_mul(0x9e37_79b9_7f4a_7c15)
         ^ ((observer_id as u64).wrapping_mul(0xbf58_476d_1ce4_e5b9));
     z = (z ^ (z >> 30)).wrapping_mul(0x94d0_49bb_1331_11eb);
     z ^ (z >> 31)
