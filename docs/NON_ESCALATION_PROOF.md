@@ -54,7 +54,9 @@ An endpoint change locates an opening somewhere in a window. An alibi covering t
 
 ### Runtime integration boundary
 
-On this branch, consumers can use `gorodok::calculus::{check_proof, check_deduced_claim}` with ordinary `InhabitantPercept` values. The legacy town auditor still dispatches `EvidenceTerm::Deduced` to `epistemic::verify_deduction`, including its old single-glimpse `ExclusiveAccess` branch. The new checker is the verified Rust entry point described here. Switching that older dispatch requires a shared-file edit in `src/epistemic.rs`. The Lean results describe the finite model. They do not certify the Rust recognizer or the legacy town gate.
+`EpistemicAuditor` dispatches `EvidenceTerm::Deduced(ProofTerm)` to `gorodok::calculus::check_deduced_claim` for honest assertions and deduced lie anchors. It uses the speaker's local prefix and personal endowment; the old `DeductionRule` enum is gone. Miratives require new evidence after the prior expectation. A resolved nick or broken wax remnant can establish an impersonal historical seal break, not a time window for naming its perpetrator. A changed resolved impression on a surveyed fixed container can establish an endpoint change. Merely seeing wax unlike an official die does not establish who broke a seal.
+
+The auditor test `naming_an_unseen_opener_requires_every_portal_over_the_entire_window` exercises the public utterance API: the same claim fails with a glimpse, a missing portal or a shortened watch, and succeeds with both complete zero-crossing registers. The Lean results describe the model and its hypotheses; they do not certify Rust, the speech models, or the physical completeness of a supplied room survey.
 
 ## Lean signatures and axiom census
 

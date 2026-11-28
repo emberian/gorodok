@@ -784,7 +784,7 @@ pub fn synthesize_russian_lattice(
 // ============================================================================
 
 /// Russian verbal aspect (*вид глагола*).
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum VerbalAspect {
     /// Несовершенный вид (НСВ): ongoing process, attempt, repeated habit, or annulled result.
     Imperfective,
@@ -804,7 +804,7 @@ pub enum EvidentialMarker {
 
 /// Decomposed evidential source (`Direct` vs `NamedReport` vs `AnonymousReport`) so nested
 /// utterances like «Говорят, якобы Фёдор открыл сундук» preserve both source and dubitative stance!
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum EvidentialSource {
     Direct,
     NamedReport(&'static str),
@@ -812,7 +812,7 @@ pub enum EvidentialSource {
 }
 
 /// Speaker epistemic stance laid over `EvidentialSource`.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum EpistemicStance {
     /// Speaker vouches (when `Direct`) or neutrally relays report (`мол` / `говорят`).
     Vouch,
@@ -822,7 +822,7 @@ pub enum EpistemicStance {
     Mirative,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ActionPredicate {
     Open,       // откры́л / открыва́л / откры́ли
     Take,       // взял / брал / взя́ли
@@ -838,7 +838,7 @@ pub enum ActionPredicate {
     PledgeAct,  // пообеща́л / обеща́л / отнесу́
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum QuestionKind {
     Repeat,
     PolarYesNo,
@@ -849,14 +849,14 @@ pub enum QuestionKind {
     HowKnow,
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum LexicalEntity {
     PersonName(&'static str),
     ObjectKind(&'static str),
     PlaceKind(&'static str),
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct ClaimProposition {
     pub subject: Option<LexicalEntity>,
     pub predicate: ActionPredicate,
@@ -891,7 +891,7 @@ pub enum ParsedSpeechAct {
     Evade,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, Debug)]
 pub enum SpeechActIntent {
     Assert {
         proposition: ClaimProposition,
@@ -1212,11 +1212,11 @@ impl RussianLexicon {
             ("взя́ли", ActionPredicate::Take, VerbalAspect::Perfective, true),
             ("брал", ActionPredicate::Take, VerbalAspect::Imperfective, false),
             ("брала́", ActionPredicate::Take, VerbalAspect::Imperfective, false),
+            ("снял", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
+            ("сняла́", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
             ("слома́л", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
             ("слома́ла", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
             ("слома́ли", ActionPredicate::BreakSeal, VerbalAspect::Perfective, true),
-            ("снял", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
-            ("сняла́", ActionPredicate::BreakSeal, VerbalAspect::Perfective, false),
             ("лома́л", ActionPredicate::BreakSeal, VerbalAspect::Imperfective, false),
             ("лома́ла", ActionPredicate::BreakSeal, VerbalAspect::Imperfective, false),
             ("запеча́тана", ActionPredicate::SealIntact, VerbalAspect::Perfective, true),
@@ -1350,10 +1350,17 @@ impl RussianLexicon {
     /// An unavailable inflection fails closed instead of dropping a referent.
     pub fn wording(&self, act: &SpeechActIntent) -> Option<String> {
         match act {
-            SpeechActIntent::Assert { proposition, source, stance } => {
+            SpeechActIntent::Assert {
+                proposition,
+                source,
+                stance,
+            } => {
                 let mut words = Vec::new();
                 match source {
-                    EvidentialSource::NamedReport(name) => { words.push(self.name_word(name)?); words.push("мол"); }
+                    EvidentialSource::NamedReport(name) => {
+                        words.push(self.name_word(name)?);
+                        words.push("мол");
+                    }
                     EvidentialSource::AnonymousReport => words.push("говоря́т"),
                     EvidentialSource::Direct => {}
                 }
@@ -1368,12 +1375,23 @@ impl RussianLexicon {
                 words.push(&body);
                 Some(words.join(" "))
             }
-            SpeechActIntent::Ask { kind: QuestionKind::HowKnow, focus: None } => Some("отку́да зна́ешь".into()),
+            SpeechActIntent::Ask {
+                kind: QuestionKind::HowKnow,
+                focus: None,
+            } => Some("отку́да зна́ешь".into()),
             SpeechActIntent::Ask { kind, focus } => match focus {
                 Some(p) => self.question_words(*kind, p),
-                None => self.entries.iter().find(|e| matches!(e.kind, LexTokenKind::Wh(k) if k == *kind)).map(|e| e.orth.to_owned()),
+                None => self
+                    .entries
+                    .iter()
+                    .find(|e| matches!(e.kind, LexTokenKind::Wh(k) if k == *kind))
+                    .map(|e| e.orth.to_owned()),
             },
-            SpeechActIntent::Pledge { promisor, object: Some(LexicalEntity::ObjectKind(item)), place: Some(LexicalEntity::PlaceKind(dest)) } => self.delivery_request(promisor, item, dest),
+            SpeechActIntent::Pledge {
+                promisor,
+                object: Some(LexicalEntity::ObjectKind(item)),
+                place: Some(LexicalEntity::PlaceKind(dest)),
+            } => self.delivery_request(promisor, item, dest),
             SpeechActIntent::Accept => Some("ла́дно".into()),
             SpeechActIntent::Refuse => Some("отка́зываюсь".into()),
             SpeechActIntent::Evade => Some("не зна́ю".into()),
@@ -1930,10 +1948,21 @@ mod tests {
     #[test]
     fn ignorance_tokens_do_not_swallow_an_independent_assertion() {
         let lex = RussianLexicon::town_default();
-        for text in ["погляди́м, Фёдор откры́л сунду́к", "не зна́ю, Фёдор откры́л сунду́к", "Фёдор откры́л сунду́к, не зна́ю"] {
-            let l = synthesize_russian_lattice(text, DialectProfile::MoscowStandard, IntonationContour::Ik1Declarative, 26.);
-            assert!(matches!(&lex.parse_lattice(&l, 1)[0].act, ParsedSpeechAct::Assert { proposition, .. }
-                if proposition.predicate == ActionPredicate::Open && proposition.polarity));
+        for text in [
+            "погляди́м, Фёдор откры́л сунду́к",
+            "не зна́ю, Фёдор откры́л сунду́к",
+            "Фёдор откры́л сунду́к, не зна́ю",
+        ] {
+            let l = synthesize_russian_lattice(
+                text,
+                DialectProfile::MoscowStandard,
+                IntonationContour::Ik1Declarative,
+                26.,
+            );
+            assert!(
+                matches!(&lex.parse_lattice(&l, 1)[0].act, ParsedSpeechAct::Assert { proposition, .. }
+                if proposition.predicate == ActionPredicate::Open && proposition.polarity)
+            );
         }
     }
 
@@ -1941,12 +1970,37 @@ mod tests {
     fn mol_binds_the_source_without_repeating_a_shared_subject() {
         let lex = RussianLexicon::town_default();
         for (source, pred, obj, expected) in [
-            ("Фёдор", ActionPredicate::BreakSeal, "печать", "Фёдор мол лома́л печа́ть"),
-            ("Марфа", ActionPredicate::Open, "сундук", "Ма́рфа мол Фёдор открыва́л сунду́к")
+            (
+                "Фёдор",
+                ActionPredicate::BreakSeal,
+                "печать",
+                "Фёдор мол лома́л печа́ть",
+            ),
+            (
+                "Марфа",
+                ActionPredicate::Open,
+                "сундук",
+                "Ма́рфа мол Фёдор открыва́л сунду́к",
+            ),
         ] {
-            let act = SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), pred, VerbalAspect::Imperfective, Some(obj), true), source: EvidentialSource::NamedReport(source), stance: EpistemicStance::Vouch };
+            let act = SpeechActIntent::Assert {
+                proposition: ClaimProposition::episode(
+                    Some("Фёдор"),
+                    pred,
+                    VerbalAspect::Imperfective,
+                    Some(obj),
+                    true,
+                ),
+                source: EvidentialSource::NamedReport(source),
+                stance: EpistemicStance::Vouch,
+            };
             assert_eq!(lex.wording(&act).as_deref(), Some(expected));
-            let l = synthesize_russian_lattice(expected, DialectProfile::MoscowStandard, IntonationContour::Ik1Declarative, 26.);
+            let l = synthesize_russian_lattice(
+                expected,
+                DialectProfile::MoscowStandard,
+                IntonationContour::Ik1Declarative,
+                26.,
+            );
             assert_eq!(lex.parse_lattice(&l, 1)[0].act, act.meaning().unwrap());
         }
     }

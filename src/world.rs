@@ -687,6 +687,7 @@ impl World {
 
     fn prepare_speech(
         &self,
+        tick_ms: u64,
         actor: ResidentId,
         proposal: &ProposedUtterance,
         source_db: f32,
@@ -749,7 +750,9 @@ impl World {
                 continue;
             };
             let (band, dir, _) = self.receiver_channel(place, rid, dst, room);
-            let seed = mix_channel_seed(self.world_seed, self.percept_logs[&rid].len() as u64, rid.0);
+            // Sample the receiver's noise field at performance time. Neither an
+            // unrelated global event nor a private inspection advances that field.
+            let seed = mix_channel_seed(self.world_seed, tick_ms, rid.0);
             let hearing = if let (Some(m), Some(wave)) = (models.as_deref_mut(), &emitted) {
                 let (barrier, insertion_loss) = match dir {
                     RelativeDirection::ThroughShutterOrWindow => (Barrier::LatchedShutter, 13.),
@@ -766,16 +769,22 @@ impl World {
                     noise_dbfs: band.ambient_noise_db - source_db - 20.,
                     seed,
                 };
-                m.listen(&channel.receive(wave),dir)
-                    .map_err(|e| EngineError::Audio(e.to_string()))?.0
+                m.listen(&channel.receive(wave), dir)
+                    .map_err(|e| EngineError::Audio(e.to_string()))?
+                    .0
             } else {
-                let lattice = clean.transmit_sampled(band,seed,ear.ear_transducer.as_ref());
+                let lattice = clean.transmit_sampled(band, seed, ear.ear_transducer.as_ref());
                 let voice = VoiceCue {
-                    register:profile.voice_register,
-                    spectral_brightness:if band.is_low_pass_muffled(){profile.spectral_brightness/2}else{profile.spectral_brightness},
-                    direction:dir, snr_db:lattice.snr_db,
+                    register: profile.voice_register,
+                    spectral_brightness: if band.is_low_pass_muffled() {
+                        profile.spectral_brightness / 2
+                    } else {
+                        profile.spectral_brightness
+                    },
+                    direction: dir,
+                    snr_db: lattice.snr_db,
                 };
-                Hearing{lattice,voice}
+                Hearing { lattice, voice }
             };
             // Check the actual receiver distribution before committing any
             // ledger transition. Reuse this one draw when sealing the log.
@@ -828,7 +837,7 @@ impl World {
             WorldVerb::Assert { proposal }
             | WorldVerb::Ask { proposal }
             | WorldVerb::Recite { proposal } => {
-                let (auth,received) = self.prepare_speech(actor, proposal, 68., models)?;
+                let (auth,received) = self.prepare_speech(tick_ms, actor, proposal, 68., models)?;
                 let mut declared = BTreeSet::new();
                 declared.insert(LedgerKey::ResidentPlace(actor));
                 let mut snap = ReadSnapshot::new(&self.ledger, declared.clone());
@@ -860,7 +869,7 @@ impl World {
                 proposal,
                 responding_to,
             } => {
-                let (auth,received) = self.prepare_speech(actor, proposal, 67., models)?;
+                let (auth,received) = self.prepare_speech(tick_ms, actor, proposal, 67., models)?;
                 let mut declared = BTreeSet::new();
                 declared.insert(LedgerKey::ResidentPlace(actor));
                 if let Some(ob_id) = responding_to {
@@ -950,7 +959,7 @@ impl World {
                 )];
                 let actual_reads = snap.actual_reads().clone();
                 let parents = snap.causal_parents();
-                let (auth,received) = self.prepare_speech(actor, proposal, 69., models)?;
+                let (auth,received) = self.prepare_speech(tick_ms, actor, proposal, 69., models)?;
                 let epistemic_ancestors = self.collect_speaker_seal_causes(actor);
                 return self.finalize_and_observe(
                     tick_ms,
@@ -1402,7 +1411,10 @@ impl World {
                 declared.insert(LedgerKey::Thing(*wax_stock));
                 declared.insert(LedgerKey::Thing(*die));
             }
-            AlterOp::MeltRemnant { remnant, into_stock } => {
+            AlterOp::MeltRemnant {
+                remnant,
+                into_stock,
+            } => {
                 declared.insert(LedgerKey::Thing(*remnant));
                 declared.insert(LedgerKey::Thing(*into_stock));
             }
@@ -1446,7 +1458,10 @@ impl World {
         let mut acoustic: Option<(AcousticCueKind, f32)> = None;
         let mut feedback: Option<(&'static str, TactileOutcome)> = None;
 
-        if matches!(op, AlterOp::OpenContainer | AlterOp::CloseContainer | AlterOp::LockOrUnlock { .. }) {
+        if matches!(
+            op,
+            AlterOp::OpenContainer | AlterOp::CloseContainer | AlterOp::LockOrUnlock { .. }
+        ) {
             let id = target.ok_or(EngineError::UnknownThing(ThingId(0)))?;
             let custody = Self::read_thing(&mut snap, id)?.custody;
             if custody != Custody::AtPlace(actor_place) && custody != Custody::HeldBy(actor) {
@@ -1462,19 +1477,23 @@ impl World {
                 let kind_name = cont.apparent_kind;
                 if try_set_container_open(&mut cont, want_open).is_ok() {
                     writes.push((LedgerKey::Thing(tid), LedgerValue::Thing(cont)));
-                    if want_open && was_closed { transition = VisualTransitionKind::CompletedAction {
-                        predicate: ActionPredicate::Open,
-                        target_kind: kind_name,
-                        instrument_kind: None,
-                    }; }
+                    if want_open && was_closed {
+                        transition = VisualTransitionKind::CompletedAction {
+                            predicate: ActionPredicate::Open,
+                            target_kind: kind_name,
+                            instrument_kind: None,
+                        };
+                    }
                     acoustic = Some((AcousticCueKind::LockClick, 54.0));
                     feedback = Some((kind_name, TactileOutcome::Yielded));
                 } else {
                     attempted_only = true;
-                    if want_open { transition = VisualTransitionKind::AttemptedOrOngoing {
-                        predicate: ActionPredicate::Open,
-                        target_kind: kind_name,
-                    }; }
+                    if want_open {
+                        transition = VisualTransitionKind::AttemptedOrOngoing {
+                            predicate: ActionPredicate::Open,
+                            target_kind: kind_name,
+                        };
+                    }
                     acoustic = Some((AcousticCueKind::LatchRattle, 56.0));
                     feedback = Some((kind_name, TactileOutcome::Resisted));
                 }
@@ -1709,6 +1728,7 @@ impl World {
             &parents,
             &epistemic_ancestors,
             attempted_only,
+            &input,
             &emission,
         );
 
@@ -1824,6 +1844,7 @@ impl World {
                     }
                 }
                 PhysicalEmission::Spoken { received, .. } => {
+                    let channel_seed = mix_channel_seed(self.world_seed, ev.tick_ms, rid.0);
                     let speaker_id = ev.actor.unwrap();
                     let speaker_prof = &self.residents[&speaker_id];
                     let Hearing{lattice:rx_lat,voice:voice_cue} = received[&rid].clone();
@@ -2264,9 +2285,10 @@ fn compute_event_id(
     parents: &[EventId],
     epistemic_ancestors: &[EventId],
     attempted_only: bool,
+    input: &ScheduledInput,
     emission: &PhysicalEmission,
 ) -> EventId {
-    let mut h = Hasher::with_domain("gorodok.causal_event/v2");
+    let mut h = Hasher::with_domain("gorodok.causal_event/v3");
     h.u64(seq);
     h.u64(tick_ms);
     h.u32(place.0);
@@ -2296,18 +2318,49 @@ fn compute_event_id(
     for ep in epistemic_ancestors {
         h.digest(&ep.0);
     }
+    // Two indistinguishable performances can cite different percepts. Commit
+    // the typed proposal privately; a listener still receives only the hearing.
+    if let ScheduledInput::ResidentAction {
+        verb: WorldVerb::Assert { proposal } | WorldVerb::Ask { proposal }
+            | WorldVerb::Recite { proposal } | WorldVerb::Evade { proposal, .. }
+            | WorldVerb::Pledge { proposal, .. },
+        ..
+    } = input {
+        h.u8(1);
+        h.field_bytes(&borsh::to_vec(proposal).expect("in-memory speech proposal"));
+    } else {
+        h.u8(0);
+    }
     match emission {
-        PhysicalEmission::VisualAndAcoustic { transition, focus_things, acoustic, actor_feedback } => {
+        PhysicalEmission::VisualAndAcoustic {
+            transition,
+            focus_things,
+            acoustic,
+            actor_feedback,
+        } => {
             h.u8(1);
             transition.hash_into(&mut h);
             h.u64(focus_things.len() as u64);
-            for id in focus_things { h.u64(id.0); }
+            for id in focus_things {
+                h.u64(id.0);
+            }
             h.u8(acoustic.is_some() as u8);
-            if let Some((cue, db)) = acoustic { cue.hash_into(&mut h); h.f32_canon(*db); }
+            if let Some((cue, db)) = acoustic {
+                cue.hash_into(&mut h);
+                h.f32_canon(*db);
+            }
             h.u8(actor_feedback.is_some() as u8);
-            if let Some((target, outcome)) = actor_feedback { h.field_str(target); h.u8(outcome.tag()); }
+            if let Some((target, outcome)) = actor_feedback {
+                h.field_str(target);
+                h.u8(outcome.tag());
+            }
         }
-        PhysicalEmission::Spoken { utterance, received, source_db, speaker_cut_causes } => {
+        PhysicalEmission::Spoken {
+            utterance,
+            received,
+            source_db,
+            speaker_cut_causes,
+        } => {
             h.u8(2);
             utterance.lattice.hash_into(&mut h);
             h.f32_canon(*source_db);
@@ -2318,10 +2371,17 @@ fn compute_event_id(
                 hearing.voice.hash_into(&mut h);
             }
             h.u64(speaker_cut_causes.len() as u64);
-            for cause in speaker_cut_causes { cause.hash_into(&mut h); }
+            for cause in speaker_cut_causes {
+                cause.hash_into(&mut h);
+            }
         }
-        PhysicalEmission::Bell { strike_count, source_db } => {
-            h.u8(3); h.u8(*strike_count); h.f32_canon(*source_db);
+        PhysicalEmission::Bell {
+            strike_count,
+            source_db,
+        } => {
+            h.u8(3);
+            h.u8(*strike_count);
+            h.f32_canon(*source_db);
         }
     }
     EventId(h.finish())
@@ -2343,46 +2403,101 @@ mod tests {
     use crate::phoneme::IntonationContour;
 
     fn proposal(act: SpeechActIntent) -> ProposedUtterance {
-        ProposedUtterance { act, contour: IntonationContour::Ik1Declarative, mode: UtteranceMode::NonAssertoric }
+        ProposedUtterance {
+            act,
+            contour: IntonationContour::Ik1Declarative,
+            mode: UtteranceMode::NonAssertoric,
+        }
     }
     fn perform(w: &mut World, verb: WorldVerb) -> Result<EventId, EngineError> {
-        w.commit(ScheduledInput::ResidentAction { tick_ms: w.events.len() as u64 + 1, actor: RES_PYOTR, verb })
+        w.commit(ScheduledInput::ResidentAction {
+            tick_ms: w.events.len() as u64 + 1,
+            actor: RES_PYOTR,
+            verb,
+        })
     }
 
     #[test]
     fn pledge_checks_courier_item_and_destination_before_writing() {
         let mut world = build_berezovka_world();
         let offer = |promisor, kind, place| WorldVerb::Pledge {
-            obligation_id: OBLIGATION_NIKITA_MAILBAG, addressee: RES_NIKITA, deadline_bell: 1,
-            spec: ObligationSpec::CustodyAt { item: THING_SUMA, target_place: PLACE_LAVKA },
-            proposal: proposal(SpeechActIntent::Pledge { promisor,
-                object: Some(LexicalEntity::ObjectKind(kind)), place: Some(LexicalEntity::PlaceKind(place)) }),
+            obligation_id: OBLIGATION_NIKITA_MAILBAG,
+            addressee: RES_NIKITA,
+            deadline_bell: 1,
+            spec: ObligationSpec::CustodyAt {
+                item: THING_SUMA,
+                target_place: PLACE_LAVKA,
+            },
+            proposal: proposal(SpeechActIntent::Pledge {
+                promisor,
+                object: Some(LexicalEntity::ObjectKind(kind)),
+                place: Some(LexicalEntity::PlaceKind(place)),
+            }),
         };
         let genesis = world.ledger.state_digest();
-        for verb in [offer("Пётр","сума","лавка"), offer("Никита","письмо","лавка"), offer("Никита","сума","контора")] {
-            assert_eq!(perform(&mut world, verb), Err(EngineError::PledgeTermsDisagree));
+        for verb in [
+            offer("Пётр", "сума", "лавка"),
+            offer("Никита", "письмо", "лавка"),
+            offer("Никита", "сума", "контора"),
+        ] {
+            assert_eq!(
+                perform(&mut world, verb),
+                Err(EngineError::PledgeTermsDisagree)
+            );
             assert_eq!(world.ledger.state_digest(), genesis);
             assert!(world.events.is_empty());
         }
-        perform(&mut world, offer("Никита","сума","лавка")).unwrap();
+        perform(&mut world, offer("Никита", "сума", "лавка")).unwrap();
     }
 
     #[test]
     fn container_operations_require_reach_and_only_opening_shows_open() {
         let mut world = build_berezovka_world();
-        let alter = |op| WorldVerb::Alter { target: Some(THING_SUNDUK), op };
-        let lock = |set_locked| AlterOp::LockOrUnlock { key: THING_OFFICIAL_KEY, set_locked };
+        let alter = |op| WorldVerb::Alter {
+            target: Some(THING_SUNDUK),
+            op,
+        };
+        let lock = |set_locked| AlterOp::LockOrUnlock {
+            key: THING_OFFICIAL_KEY,
+            set_locked,
+        };
         let mut remote = world.clone();
-        perform(&mut remote, WorldVerb::Move { via: PORTAL_KONTORA_DOOR, complete: true }).unwrap();
+        perform(
+            &mut remote,
+            WorldVerb::Move {
+                via: PORTAL_KONTORA_DOOR,
+                complete: true,
+            },
+        )
+        .unwrap();
         for op in [lock(false), AlterOp::OpenContainer, AlterOp::CloseContainer] {
-            assert_eq!(perform(&mut remote, alter(op)), Err(EngineError::ContainerOutOfReach(THING_SUNDUK)));
+            assert_eq!(
+                perform(&mut remote, alter(op)),
+                Err(EngineError::ContainerOutOfReach(THING_SUNDUK))
+            );
         }
-        for (op, opened) in [(lock(false), false), (AlterOp::OpenContainer,true), (AlterOp::CloseContainer,false), (lock(true),false)] {
+        for (op, opened) in [
+            (lock(false), false),
+            (AlterOp::OpenContainer, true),
+            (AlterOp::CloseContainer, false),
+            (lock(true), false),
+        ] {
             perform(&mut world, alter(op)).unwrap();
             let e = world.events.last().unwrap();
             assert!(!e.attempted_only);
-            assert_eq!(matches!(e.emission, PhysicalEmission::VisualAndAcoustic {
-                transition: VisualTransitionKind::CompletedAction { predicate: ActionPredicate::Open, .. }, .. }), opened);
+            assert_eq!(
+                matches!(
+                    e.emission,
+                    PhysicalEmission::VisualAndAcoustic {
+                        transition: VisualTransitionKind::CompletedAction {
+                            predicate: ActionPredicate::Open,
+                            ..
+                        },
+                        ..
+                    }
+                ),
+                opened
+            );
         }
     }
 
@@ -2390,9 +2505,36 @@ mod tests {
     fn event_addresses_commit_to_the_emitted_utterance() {
         let mut a = build_berezovka_world();
         let mut b = a.clone();
-        let say = |act| WorldVerb::Evade { proposal: proposal(act), responding_to: None };
-        assert_ne!(perform(&mut a, say(SpeechActIntent::Accept)).unwrap(),
-                   perform(&mut b, say(SpeechActIntent::Evade)).unwrap());
+        let say = |act| WorldVerb::Evade {
+            proposal: proposal(act),
+            responding_to: None,
+        };
+        assert_ne!(
+            perform(&mut a, say(SpeechActIntent::Accept)).unwrap(),
+            perform(&mut b, say(SpeechActIntent::Evade)).unwrap()
+        );
+    }
+
+    #[test]
+    fn same_recitation_with_distinct_sources_has_distinct_addresses_not_hearings() {
+        let mut a = build_berezovka_world();
+        let mut read = || {
+            perform(&mut a, WorldVerb::Inspect { target: THING_VERSE_SCROLL, instrument: None }).unwrap();
+            a.visible_percepts(RES_PYOTR).iter().rev().find(|p| matches!(&p.observation,
+                PerceptObservation::Visual { objects, .. } if objects.iter().any(|o| o.inscription_text == Some(PUSHKIN_VERSE_LINE))))
+                .unwrap().seq
+        };
+        let (first, second) = (read(), read());
+        assert_ne!(first, second);
+        let mut b = a.clone();
+        let recite = |source_seq| WorldVerb::Recite { proposal: ProposedUtterance {
+            act: SpeechActIntent::Recite { source_seq },
+            contour: IntonationContour::Ik1Declarative,
+            mode: UtteranceMode::Recite,
+        }};
+        assert_ne!(perform(&mut a, recite(first)).unwrap(), perform(&mut b, recite(second)).unwrap());
+        assert_eq!(a.events.last().unwrap().emission, b.events.last().unwrap().emission);
+        assert_eq!(a.visible_percepts(RES_MARFA), b.visible_percepts(RES_MARFA));
     }
 
     #[test]

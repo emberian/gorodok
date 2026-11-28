@@ -1,6 +1,6 @@
 # Speaking to Берёзовка
 
-`gorodok speak` starts a fresh town after the Berezovka incident. It appends the visitor's received phone lattice to the addressed resident's log. The reply policy reads that resident's memory. A citable question can elicit an eyewitness answer, an unsupported question elicits «не знаю», and an unclear recording elicits «повторите». The trace prints the local percept number, vowel measurements, represented readings, unresolved mass, intended reply, evidence, and audit grade.
+`gorodok speak` starts a fresh inhabited Berezovka, **not** the scripted test incident. It appends the visitor's received phone lattice to the addressed resident's log. The reply policy reads that resident's memory. A citable question can elicit an eyewitness answer, an unsupported question elicits «не знаю», and an unclear recording elicits «повторите». The trace prints the local percept number, vowel measurements, represented readings, unresolved mass, intended reply, evidence, and audit grade.
 
 Set `GORODOK_MODELS_DIR` to a directory containing these three files. Use trusted model files because Torch loads the Silero package as Python code.
 
@@ -37,6 +37,8 @@ The fixture pairs contain Silero's 24 kHz PCM16 and the raw little-endian float3
 cargo test --release --test audio_contact -- --nocapture
 cargo test --release --test audio_contact live_silero_and_zipa -- --ignored
 ```
+
+The live check compares all eight takes to the unchanged recorded fixtures. With the same model hashes and package versions on a second CPU, peak differences reached 3.61 PCM16 units and `1.91e-5` in log probability; the largest per-frame total variation was `1.52e-6`. Each decoded best phone string and metre scan was identical. The portable gate checks sample rate and count, peak error at most four PCM16 units, RMS at most half a unit, peak log-probability error at most `2e-5`, total variation at most `2e-6` on **every** frame, and the decoded results. Set `GORODOK_STRICT_AUDIO_REFERENCE=1` to additionally require the original single-unit peak PCM and `1e-5` log-probability limits. These are numerical reproducibility controls, not lexical calibration.
 
 ## What reached the listener
 

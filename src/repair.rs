@@ -30,11 +30,23 @@ impl AdmissibleAlternative {
                 source,
                 stance,
                 warrant,
-            } => (SpeechActIntent::Assert { proposition: claim.clone(), source: *source, stance: *stance }, UtteranceMode::Honest(warrant.clone())),
+            } => (
+                SpeechActIntent::Assert {
+                    proposition: claim.clone(),
+                    source: *source,
+                    stance: *stance,
+                },
+                UtteranceMode::Honest(warrant.clone()),
+            ),
             Self::Evade => (SpeechActIntent::Evade, UtteranceMode::NonAssertoric),
-            Self::Deliberate { claim, spec } => {
-                (SpeechActIntent::Assert { proposition: claim.clone(), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch }, UtteranceMode::Lie(spec.clone()))
-            }
+            Self::Deliberate { claim, spec } => (
+                SpeechActIntent::Assert {
+                    proposition: claim.clone(),
+                    source: EvidentialSource::Direct,
+                    stance: EpistemicStance::Vouch,
+                },
+                UtteranceMode::Lie(spec.clone()),
+            ),
         };
         ProposedUtterance {
             act,
@@ -405,8 +417,23 @@ impl Search<'_> {
     fn facets(&mut self, seq: PerceptSeq, objects: &[ObjectFacetCue], index: &mut Clues) {
         use {ActionPredicate::*, EpistemicStance::*, EvidentialSource::Direct};
         for obj in objects {
-            let is_target =
-                self.desired.object == Some(LexicalEntity::ObjectKind(obj.apparent_kind));
+            if self.desired.predicate == BreakSeal
+                && self.desired.polarity
+                && obj.broken_remnant_mark.is_some()
+                && self.desired.object == Some(LexicalEntity::ObjectKind("печать"))
+            {
+                self.offer(
+                    11,
+                    &episode(BreakSeal, "печать", None),
+                    Direct,
+                    Vouch,
+                    EvidenceTerm::Deduced(ProofTerm::PerceptLeaf(
+                        seq,
+                        CueSelector::BrokenSealTrace(obj.apparent_kind),
+                    )),
+                );
+            }
+            let is_target = self.desired.object == Some(LexicalEntity::ObjectKind(obj.apparent_kind));
             let seal_target = self.desired.predicate == BreakSeal
                 && self.desired.object == Some(LexicalEntity::ObjectKind("печать"))
                 && obj.mouth_open.is_some();
@@ -473,8 +500,12 @@ impl Search<'_> {
             match changes {
                 Some(false) => index.before.push((seq, obj.apparent_kind)),
                 Some(true) => {
-                    let trace = EvidenceTerm::Deduced(ProofTerm::PerceptLeaf(seq, CueSelector::BrokenSealTrace(obj.apparent_kind)));
-                    if impersonal.predicate == BreakSeal && dubious {
+                    let trace = EvidenceTerm::Deduced(ProofTerm::PerceptLeaf(
+                        seq,
+                        CueSelector::BrokenSealTrace(obj.apparent_kind),
+                    ));
+                    let scar = impersonal.predicate == BreakSeal && obj.cord_nicked == Some(true);
+                    if scar {
                         self.offer(11, &impersonal, Direct, Vouch, trace.clone());
                     }
                     for &(prior, kind) in &index.before {
@@ -487,17 +518,22 @@ impl Search<'_> {
                             (FacetAtom::Sealed(true), FacetAtom::Sealed(false))
                         };
                         let evidence = EvidenceTerm::Deduced(ProofTerm::EndpointStateChange {
-                            closed_proof: Box::new(ProofTerm::PerceptLeaf(prior, CueSelector::Facet(kind, before))),
-                            open_proof: Box::new(ProofTerm::PerceptLeaf(seq, CueSelector::Facet(kind, after))),
+                            closed_proof: Box::new(ProofTerm::PerceptLeaf(
+                                prior,
+                                CueSelector::Facet(kind, before),
+                            )),
+                            open_proof: Box::new(ProofTerm::PerceptLeaf(
+                                seq,
+                                CueSelector::Facet(kind, after),
+                            )),
                         });
                         self.offer(12, &impersonal, Direct, Vouch, evidence.clone());
-                        let new_evidence = if impersonal.predicate == BreakSeal && dubious {
+                        let new_evidence = if scar {
                             trace.clone()
                         } else {
                             evidence
                         };
-                        let rank = if self.memory.mirative_discovery_for(kind) == Some((prior, seq))
-                        {
+                        let rank = if self.memory.mirative_discovery_for(kind) == Some((prior, seq)) {
                             6
                         } else {
                             10
@@ -779,14 +815,19 @@ mod tests {
         let earlier_seq = add(&mut log, snapshot(false));
         let later_seq = add(&mut log, snapshot(true));
         let mut mem = PrivateMemory::from_percepts(&log, vec![]);
-        mem.endowment.rooms.insert("контора", crate::calculus::RoomSurvey {
-            landmark: "сундук", fixtures: ["сундук"].into(), ..Default::default()
-        });
+        mem.endowment.rooms.insert(
+            "контора",
+            crate::calculus::RoomSurvey {
+                landmark: "сундук",
+                fixtures: ["сундук"].into(),
+                ..Default::default()
+            },
+        );
         let claim = episode(ActionPredicate::Open, "сундук", Some("Фёдор"));
         let alternatives = strongest_admissible_weakening(&log, &mem, &lex, &claim);
-        assert!(alternatives.iter().all(
-            |a| matches!(a,AdmissibleAlternative::Honest{claim,..} if claim.subject.is_none())
-        ));
+        assert!(alternatives
+            .iter()
+            .all(|a| matches!(a,AdmissibleAlternative::Honest{claim,..} if claim.subject.is_none())));
         assert!(alternatives.iter().any(|a| matches!(a, AdmissibleAlternative::Honest {
             warrant: EvidenceTerm::Deduced(ProofTerm::EndpointStateChange { closed_proof, open_proof }), ..
         } if matches!(closed_proof.as_ref(), ProofTerm::PerceptLeaf(s, _) if *s == earlier_seq)

@@ -1622,7 +1622,7 @@ pub enum PoeticFoot {
 }
 
 /// Bryzgunova Russian Intonation Constructions (ИК) detected directly from syllable prosody.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum IntonationContour {
     /// ИК-1: Declarative assertion — falling pitch across the intonational centre.
     Ik1Declarative,

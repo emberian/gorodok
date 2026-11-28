@@ -1214,7 +1214,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
     };
 
     // Софья utters dubitative «сума́ я́кобы запеча́тана» (`DubiousSurfaceFacet`)
-    // AND mirative «ока́зывается печа́ть слома́ли» (`Discovery` over morning intact expectation + `TamperedSeal`)!
+    // The morning intact expectation and the later physical trace support the mirative.
     world
         .commit(ScheduledInput::ResidentAction {
             tick_ms: next_tick(),
@@ -1397,7 +1397,7 @@ pub fn run_berezovka_incident() -> BerezovkaReport {
         grade: AuditGrade::Sufficient,
     });
 
-    // Check #4b: Фёдор commits an explicit `LoggedLie` (`FlipPolarity`, `SelfProtection`): «Фёдор не снял печа́ть»!
+    // Deny the completed removal of the seal, not just an attempt.
     let fyodor_lie_spec = LieSpec {
         anchor: Some(EvidenceTerm::Eyewitness {
             seq: fyodor_broke_seal_seq,

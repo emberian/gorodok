@@ -19,7 +19,7 @@ pub type PlaceRef = &'static str;
 pub type ObjRef = &'static str;
 pub type PortalRef = &'static str;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(borsh::BorshSerialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct TimeSpan {
     pub start: PerceptSeq,
     pub end: PerceptSeq,
@@ -33,13 +33,13 @@ impl TimeSpan {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(borsh::BorshSerialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct WatchCounts {
     pub entries: u16,
     pub exits: u16,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(borsh::BorshSerialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FacetAtom {
     MouthOpen(bool),
     Sealed(bool),
@@ -48,7 +48,7 @@ pub enum FacetAtom {
     Inscription(&'static str),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(borsh::BorshSerialize, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EpistemicFormula {
     At(EntityRef, PlaceRef, TimeSpan),
     ObjFacet(ObjRef, FacetAtom, TimeSpan),
@@ -122,7 +122,7 @@ impl Judgement {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(borsh::BorshSerialize, Clone, Debug, PartialEq, Eq)]
 pub enum CueSelector {
     Facet(ObjRef, FacetAtom),
     BrokenSealTrace(ObjRef),
@@ -136,7 +136,7 @@ pub enum CueSelector {
     IgnoranceWords,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(borsh::BorshSerialize, Clone, Debug, PartialEq, Eq)]
 pub enum ProofTerm {
     PerceptLeaf(PerceptSeq, CueSelector),
     Hypothesis(F),

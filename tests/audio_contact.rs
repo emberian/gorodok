@@ -104,6 +104,7 @@ fn recorded_zipa_and_prosody() -> AudioResult<()> {
 fn live_silero_and_zipa() -> AudioResult<()> {
     let dir = std::env::var("GORODOK_MODELS_DIR")?;
     let mut models = Models::open(Path::new(&dir))?;
+    let strict = std::env::var_os("GORODOK_STRICT_AUDIO_REFERENCE").is_some();
     for &(name, text) in TAKES {
         let raw = if name == "question" {
             models.perform(text, "xenia", IntonationContour::Ik3PolarQuestion)?
@@ -130,7 +131,20 @@ fn live_silero_and_zipa() -> AudioResult<()> {
             .zip(&recorded.samples)
             .map(|(a, b)| (a - b).abs())
             .fold(0., f32::max);
-        assert!(pcm_diff <= 1. / 32768., "{name} PCM difference {pcm_diff}");
+        let rms = (take
+            .samples
+            .iter()
+            .zip(&recorded.samples)
+            .map(|(a, b)| (a - b).powi(2))
+            .sum::<f32>()
+            / take.samples.len() as f32)
+            .sqrt();
+        // The reference is PCM16; CPU convolution kernels can round differently.
+        // Bound isolated peaks as well as energy over the entire take.
+        assert!(
+            pcm_diff <= (if strict { 1. } else { 4. }) / 32768. && rms <= 0.5 / 32768.,
+            "{name}: peak {pcm_diff}, RMS {rms}"
+        );
         let f = features(&recorded.mono_16k()?);
         let measured = models.posteriors(&f)?;
         let saved = floats(&fixture(name, "f32"));
@@ -140,12 +154,25 @@ fn live_silero_and_zipa() -> AudioResult<()> {
             .zip(&saved)
             .map(|(a, b)| (a - b).abs())
             .fold(0., f32::max);
-        assert!(max <= 1e-5, "{name} posterior difference {max}");
-        let live = decode(&measured, &models.tokens, &f)?;
-        assert_eq!(
-            live.scan_metre(),
-            decode(&saved, &models.tokens, &f)?.scan_metre()
+        let max_tv = measured
+            .chunks_exact(models.tokens.len())
+            .zip(saved.chunks_exact(models.tokens.len()))
+            .map(|(a, b)| {
+                a.iter()
+                    .zip(b)
+                    .map(|(a, b)| (a.exp() - b.exp()).abs())
+                    .sum::<f32>()
+                    / 2.
+            })
+            .fold(0., f32::max);
+        assert!(
+            max <= (if strict { 1e-5 } else { 2e-5 }) && max_tv <= 2e-6,
+            "{name}: log posterior difference {max}, row total variation {max_tv}"
         );
+        let live = decode(&measured, &models.tokens, &f)?;
+        let reference = decode(&saved, &models.tokens, &f)?;
+        assert_eq!(live.debug_best_ipa(), reference.debug_best_ipa());
+        assert_eq!(live.scan_metre(), reference.scan_metre());
     }
     // The requested sample stresses the monosyllable кто and leaves the verb
     // unmarked. Move the verb's stress explicitly for an additional L2 take.
