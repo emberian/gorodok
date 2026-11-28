@@ -11,6 +11,7 @@ path = "src/bin/gorodok.rs"
 
 [dependencies]
 blake3 = "1"
+borsh = { version = "1", features = ["derive"] }
 hound = "3.5"
 realfft = "3"
 rubato = "0.16"

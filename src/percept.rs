@@ -35,7 +35,7 @@ pub const UNKNOWN_CANDIDATE_NAME: &'static str = "неизвестный";
 // ============================================================================
 
 /// Viewer-local monotone sequence `0, 1, 2, ...` with no gaps when unobserved world events commit.
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
+#[derive(borsh::BorshSerialize, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub struct PerceptSeq(pub u32);
 
 /// Viewer-local perceptual mention token indexing an actor or speaker cue inside a percept.

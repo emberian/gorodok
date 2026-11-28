@@ -30,7 +30,7 @@ pub const TAU_THIN_ID: f32 = 0.34;
 pub const TAU_MOL_VOICE_ID: f32 = 0.52;
 
 /// Local epistemic warrant supplied by a resident controller for an honest utterance.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, Debug)]
 pub enum EvidenceTerm {
     /// Direct sensory perception at `seq` in `log_prefix`.
     Eyewitness { seq: PerceptSeq },
@@ -49,7 +49,7 @@ pub enum EvidenceTerm {
     DubiousSurfaceFacet { seq: PerceptSeq },
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LieMotive {
     SelfProtection,
     FrameRival,
@@ -59,7 +59,7 @@ pub enum LieMotive {
 }
 
 /// Closed typed distortion anchored to a locally known episode.
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, Debug)]
 pub enum LieEdit {
     /// Reverses polarity on an anchored episode (e.g. saw self/other open chest -> «не откры́л»).
     FlipPolarity,
@@ -77,7 +77,7 @@ pub enum LieEdit {
     FabricateFromKnownRefs,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, Debug)]
 pub struct LieSpec {
     pub anchor: Option<EvidenceTerm>,
     pub base_claim: ClaimProposition,
@@ -107,7 +107,7 @@ pub struct LieRecord {
     pub motive: LieMotive,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, Debug)]
 pub enum UtteranceMode {
     Honest(EvidenceTerm),
     Lie(LieSpec),
@@ -117,7 +117,7 @@ pub enum UtteranceMode {
     Recite,
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Debug)]
 pub struct ProposedUtterance {
     pub act: SpeechActIntent,
     pub contour: IntonationContour,

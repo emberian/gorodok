@@ -784,7 +784,7 @@ pub fn synthesize_russian_lattice(
 // ============================================================================
 
 /// Russian verbal aspect (*вид глагола*).
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum VerbalAspect {
     /// Несовершенный вид (НСВ): ongoing process, attempt, repeated habit, or annulled result.
     Imperfective,
@@ -804,7 +804,7 @@ pub enum EvidentialMarker {
 
 /// Decomposed evidential source (`Direct` vs `NamedReport` vs `AnonymousReport`) so nested
 /// utterances like «Говорят, якобы Фёдор открыл сундук» preserve both source and dubitative stance!
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum EvidentialSource {
     Direct,
     NamedReport(&'static str),
@@ -812,7 +812,7 @@ pub enum EvidentialSource {
 }
 
 /// Speaker epistemic stance laid over `EvidentialSource`.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum EpistemicStance {
     /// Speaker vouches (when `Direct`) or neutrally relays report (`мол` / `говорят`).
     Vouch,
@@ -822,7 +822,7 @@ pub enum EpistemicStance {
     Mirative,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum ActionPredicate {
     Open,       // откры́л / открыва́л / откры́ли
     Take,       // взял / брал / взя́ли
@@ -838,7 +838,7 @@ pub enum ActionPredicate {
     PledgeAct,  // пообеща́л / обеща́л / отнесу́
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum QuestionKind {
     Repeat,
     PolarYesNo,
@@ -849,14 +849,14 @@ pub enum QuestionKind {
     HowKnow,
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum LexicalEntity {
     PersonName(&'static str),
     ObjectKind(&'static str),
     PlaceKind(&'static str),
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct ClaimProposition {
     pub subject: Option<LexicalEntity>,
     pub predicate: ActionPredicate,
@@ -891,7 +891,7 @@ pub enum ParsedSpeechAct {
     Evade,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(borsh::BorshSerialize, Clone, PartialEq, Eq, Debug)]
 pub enum SpeechActIntent {
     Assert {
         proposition: ClaimProposition,

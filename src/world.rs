@@ -1728,6 +1728,7 @@ impl World {
             &parents,
             &epistemic_ancestors,
             attempted_only,
+            &input,
             &emission,
         );
 
@@ -2284,9 +2285,10 @@ fn compute_event_id(
     parents: &[EventId],
     epistemic_ancestors: &[EventId],
     attempted_only: bool,
+    input: &ScheduledInput,
     emission: &PhysicalEmission,
 ) -> EventId {
-    let mut h = Hasher::with_domain("gorodok.causal_event/v2");
+    let mut h = Hasher::with_domain("gorodok.causal_event/v3");
     h.u64(seq);
     h.u64(tick_ms);
     h.u32(place.0);
@@ -2315,6 +2317,19 @@ fn compute_event_id(
     h.u32(epistemic_ancestors.len() as u32);
     for ep in epistemic_ancestors {
         h.digest(&ep.0);
+    }
+    // Two indistinguishable performances can cite different percepts. Commit
+    // the typed proposal privately; a listener still receives only the hearing.
+    if let ScheduledInput::ResidentAction {
+        verb: WorldVerb::Assert { proposal } | WorldVerb::Ask { proposal }
+            | WorldVerb::Recite { proposal } | WorldVerb::Evade { proposal, .. }
+            | WorldVerb::Pledge { proposal, .. },
+        ..
+    } = input {
+        h.u8(1);
+        h.field_bytes(&borsh::to_vec(proposal).expect("in-memory speech proposal"));
+    } else {
+        h.u8(0);
     }
     match emission {
         PhysicalEmission::VisualAndAcoustic {
@@ -2498,6 +2513,28 @@ mod tests {
             perform(&mut a, say(SpeechActIntent::Accept)).unwrap(),
             perform(&mut b, say(SpeechActIntent::Evade)).unwrap()
         );
+    }
+
+    #[test]
+    fn same_recitation_with_distinct_sources_has_distinct_addresses_not_hearings() {
+        let mut a = build_berezovka_world();
+        let mut read = || {
+            perform(&mut a, WorldVerb::Inspect { target: THING_VERSE_SCROLL, instrument: None }).unwrap();
+            a.visible_percepts(RES_PYOTR).iter().rev().find(|p| matches!(&p.observation,
+                PerceptObservation::Visual { objects, .. } if objects.iter().any(|o| o.inscription_text == Some(PUSHKIN_VERSE_LINE))))
+                .unwrap().seq
+        };
+        let (first, second) = (read(), read());
+        assert_ne!(first, second);
+        let mut b = a.clone();
+        let recite = |source_seq| WorldVerb::Recite { proposal: ProposedUtterance {
+            act: SpeechActIntent::Recite { source_seq },
+            contour: IntonationContour::Ik1Declarative,
+            mode: UtteranceMode::Recite,
+        }};
+        assert_ne!(perform(&mut a, recite(first)).unwrap(), perform(&mut b, recite(second)).unwrap());
+        assert_eq!(a.events.last().unwrap().emission, b.events.last().unwrap().emission);
+        assert_eq!(a.visible_percepts(RES_MARFA), b.visible_percepts(RES_MARFA));
     }
 
     #[test]
