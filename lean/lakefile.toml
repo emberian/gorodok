@@ -1,0 +1,6 @@
+name = "gorodok"
+version = "0.1.0"
+defaultTargets = ["Gorodok"]
+
+[[lean_lib]]
+name = "Gorodok"
