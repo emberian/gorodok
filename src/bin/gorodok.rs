@@ -2,7 +2,9 @@ use gorodok::epistemic::AuditGrade;
 use gorodok::town::run_berezovka_incident;
 
 use gorodok::audio::{realize_utterance, AudioResult, Barrier, Models, RoomChannel, Wave};
-use gorodok::epistemic::{reply_to, EpistemicAuditor};
+use gorodok::epistemic::{
+    reply_to, EpistemicAuditor, ProposedUtterance, SpeechActIntent, UtteranceMode,
+};
 use gorodok::percept::{PerceptObservation, RelativeDirection};
 use gorodok::phoneme::{IntonationContour, PhonemeLattice};
 use gorodok::russian::ParseDistribution;
@@ -124,53 +126,68 @@ fn run() -> AudioResult<()> {
     trace(lattice, &heard);
     let memory = world.build_private_memory(profile.id);
     let proposal = reply_to(log, &memory, &world.lexicon, profile.dialect, &heard);
-    println!(
-        "Reply intent {:?}\nWarrant {:?}",
-        proposal.act, proposal.mode
-    );
     let dry = RoomChannel {
         metres: 1.,
         barrier: Barrier::Open,
         noise_dbfs: f32::NEG_INFINITY,
         seed: 0,
     };
-    let (reply, rx) = realize_utterance(
-        &mut models,
-        log,
-        &world.lexicon,
-        &proposal,
-        profile.silero_voice,
-        dry,
-    )?;
-    let auth = EpistemicAuditor::verify_realization(
-        log,
-        &memory,
-        &world.lexicon,
-        profile.dialect,
-        &proposal,
-        rx,
-    )
-    .map_err(|e| format!("reply refused: {e:?}"))?;
-    println!(
-        "Reply «{}» · {} · {:?}",
-        world.lexicon.wording(&proposal.act).unwrap_or_default(),
-        profile.silero_voice,
-        auth.grade
-    );
-    trace(
-        &auth.lattice,
-        &world.lexicon.parse_distribution(&auth.lattice, usize::MAX),
-    );
-    if let Some(path) = flags.get("--out-wav") {
-        reply.write(Path::new(path))?;
-        println!("Reply WAV {path}");
+    let fallback = ProposedUtterance {
+        act: SpeechActIntent::Evade,
+        contour: IntonationContour::Ik1Declarative,
+        mode: UtteranceMode::NonAssertoric,
+    };
+    let mut candidates = vec![proposal];
+    if candidates[0] != fallback {
+        candidates.push(fallback);
     }
-    Ok(())
+    for candidate in candidates {
+        println!(
+            "Reply intent {:?}\nWarrant {:?}",
+            candidate.act, candidate.mode
+        );
+        let (reply, rx) = realize_utterance(
+            &mut models,
+            log,
+            &world.lexicon,
+            &candidate,
+            profile.silero_voice,
+            dry,
+        )?;
+        match EpistemicAuditor::verify_realization(
+            log,
+            &memory,
+            &world.lexicon,
+            profile.dialect,
+            &candidate,
+            rx,
+        ) {
+            Ok(auth) => {
+                println!(
+                    "Reply «{}» · {} · {:?}",
+                    world.lexicon.wording(&candidate.act).unwrap_or_default(),
+                    profile.silero_voice,
+                    auth.grade
+                );
+                trace(
+                    &auth.lattice,
+                    &world.lexicon.parse_distribution(&auth.lattice, usize::MAX),
+                );
+                if let Some(path) = flags.get("--out-wav") {
+                    reply.write(Path::new(path))?;
+                    println!("Reply WAV {path}");
+                }
+                return Ok(());
+            }
+            Err(refusal) => println!("Withheld performance · {refusal:?}"),
+        }
+    }
+    Err("no authorized reply performance".into())
 }
 
 fn trace(l: &PhonemeLattice, d: &ParseDistribution) {
     println!(
-        "/{} / · {} frames at 50 Hz · {} nodes, {} arcs · retained {:.6} · unresolved {:.6}",
+        "/{}/ · {} frames at 50 Hz · {} nodes, {} arcs · retained {:.6} · unresolved {:.6}",
         l.debug_best_ipa().trim(),
         l.total_frames,
         l.nodes.len(),
