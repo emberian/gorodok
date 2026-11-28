@@ -15,3 +15,6 @@ hound = "3.5"
 realfft = "3"
 rubato = "0.16"
 rustfst = "1"
+
+[dev-dependencies]
+proptest = "1"

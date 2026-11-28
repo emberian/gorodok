@@ -5,6 +5,7 @@ pub mod audio;
 pub mod epistemic;
 pub mod hash;
 pub mod ledger;
+pub mod mind;
 pub mod percept;
 pub mod philology;
 pub mod phoneme;
@@ -12,3 +13,5 @@ pub mod russian;
 pub mod town;
 pub mod world;
 pub mod calculus;
+
+pub mod repair;

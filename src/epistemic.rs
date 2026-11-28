@@ -432,7 +432,7 @@ impl EpistemicAuditor {
         }
     }
 
-    fn check_referent_closure(
+    pub(crate) fn check_referent_closure(
         log_prefix: &[InhabitantPercept],
         memory: &PrivateMemory,
         lexicon: &RussianLexicon,
@@ -468,7 +468,7 @@ impl EpistemicAuditor {
         Ok(())
     }
 
-    fn verify_honest_assertion(
+    pub(crate) fn verify_honest_assertion(
         log_prefix: &[InhabitantPercept],
         memory: &PrivateMemory,
         lexicon: &RussianLexicon,
@@ -570,6 +570,36 @@ impl EpistemicAuditor {
         let percept = log_prefix
             .get(seq.0 as usize)
             .ok_or(AuditRefusal::PerceptOutOfBounds(seq))?;
+
+        if prop.predicate == ActionPredicate::See && prop.subject.is_none() {
+            if let Some(LexicalEntity::PersonName(name)) = prop.object {
+                let seen = match &percept.observation {
+                    PerceptObservation::Speech {
+                        voice,
+                        co_visible_actor: Some(face),
+                        ..
+                    } => {
+                        face.recognized_name == Some(name)
+                            && (prop.place.is_none()
+                                || (voice.direction == crate::percept::RelativeDirection::SameRoom
+                                    && prop.place
+                                        == Some(LexicalEntity::PlaceKind(
+                                            percept.place_cue.archetype,
+                                        ))))
+                    }
+                    PerceptObservation::Visual { actors, .. } => {
+                        prop.place.is_none()
+                            && actors.iter().any(|face| face.recognized_name == Some(name))
+                    }
+                    _ => false,
+                };
+                return if seen && prop.polarity && prop.instrument.is_none() {
+                    Ok(AuditGrade::Sufficient)
+                } else {
+                    Err(AuditRefusal::InvalidDeduction("no such located sighting"))
+                };
+            }
+        }
 
         let PerceptObservation::Visual {
             objects,
@@ -904,7 +934,7 @@ impl EpistemicAuditor {
         Ok(AuditGrade::Sufficient)
     }
 
-    fn verify_lie_edit(
+    pub(crate) fn verify_lie_edit(
         log_prefix: &[InhabitantPercept],
         memory: &PrivateMemory,
         lexicon: &RussianLexicon,

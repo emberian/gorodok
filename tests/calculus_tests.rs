@@ -1,4 +1,5 @@
 use gorodok::calculus::*;
+use gorodok::calculus::ResidentEndowment;
 use gorodok::ledger::DieMarkId;
 use gorodok::percept::*;
 use gorodok::phoneme::IntonationContour;

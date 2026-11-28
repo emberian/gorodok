@@ -830,7 +830,7 @@ impl ResidentPerceptLog {
     }
 
     /// Recomputes and verifies every `chain_digest` and viewer-local sequence number from genesis.
-    pub(crate) fn verify_integrity(&self) -> bool {
+    pub fn verify_integrity(&self) -> bool {
         if self.sealed.len() != self.visible_only.len() {
             return false;
         }
@@ -1000,6 +1000,9 @@ impl TrackHypothesis {
             *raw.entry(prior.name).or_insert(0.0) += w;
         }
 
+        if let Some(name) = visual.and_then(|cue| cue.recognized_name) {
+            raw.entry(name).or_insert(0.99);
+        }
         let unk_w = match (visual, voice) {
             (Some(vis), _) if vis.recognized_name.is_some() => 0.005,
             (Some(_), Some(vc)) => {
@@ -1068,6 +1071,8 @@ fn voice_register_likelihood(prior_reg: PitchRegister, cue: &VoiceCue) -> f32 {
 /// Pure epistemic state folded exclusively over `&[InhabitantPercept]` + `Vec<AcquaintancePrior>`.
 #[derive(Clone, PartialEq, Debug)]
 pub struct PrivateMemory {
+    /// Whose own episodes this resident has a private stake in concealing.
+    pub protect_self: Option<&'static str>,
     pub priors: Vec<AcquaintancePrior>,
     pub known_places: Vec<&'static str>,
     official_seal_mark: Option<DieMarkId>,
@@ -1084,6 +1089,7 @@ pub struct PrivateMemory {
 impl PrivateMemory {
     pub fn new(priors: Vec<AcquaintancePrior>) -> Self {
         Self {
+            protect_self: None,
             priors,
             known_places: Vec::new(),
             official_seal_mark: None,

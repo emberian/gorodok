@@ -588,6 +588,7 @@ pub fn recite(spoken: &[Segment]) -> PhonemeLattice {
         });
     }
     PhonemeLattice {
+        aligned_paths: false,
         nodes,
         arcs,
         total_frames: frame,

@@ -903,6 +903,7 @@ pub enum SpeechActIntent {
         focus: Option<ClaimProposition>,
     },
     Pledge {
+        promisor: &'static str,
         object: Option<LexicalEntity>,
         place: Option<LexicalEntity>,
     },
@@ -962,8 +963,8 @@ impl SpeechActIntent {
                 kind: *kind,
                 focus: focus.clone(),
             },
-            Self::Pledge { object, place } => ParsedSpeechAct::Pledge {
-                promisor: None,
+            Self::Pledge { promisor, object, place } => ParsedSpeechAct::Pledge {
+                promisor: Some(promisor),
                 action: ActionPredicate::PledgeAct,
                 object: object.clone(),
                 place: place.clone(),
@@ -1006,6 +1007,7 @@ enum LexTokenKind {
     PolarParticle,   // ли / ль
     Wh(QuestionKind),
     IgnorancePhrase, // незна́ю / погляди́м / отку́дамнезна́ть
+    Know,
     AcceptWord,      // ла́дно / сде́лаю
     RefuseWord,      // отка́зываюсь / непонесу́
     Verb {
@@ -1051,6 +1053,117 @@ impl Default for RussianLexicon {
 }
 
 impl RussianLexicon {
+    /// Realize the slots using the same case and aspect entries that recognize speech.
+    pub(crate) fn claim_words(&self, prop: &ClaimProposition) -> Option<String> {
+        self.clause_words(prop, false)
+    }
+
+    pub(crate) fn question_words(
+        &self,
+        kind: QuestionKind,
+        prop: &ClaimProposition,
+    ) -> Option<String> {
+        match kind {
+            QuestionKind::Who => self.clause_words(prop, true),
+            QuestionKind::HowKnow => Some(["отку́да", "зна́ешь"].join(" ")),
+            QuestionKind::Where => {
+                Some(["где", self.entity_word(prop.object.as_ref()?, CASE_NOM)?].join(" "))
+            }
+            QuestionKind::PolarYesNo => self.claim_words(prop),
+            _ => None,
+        }
+    }
+
+    fn clause_words(&self, prop: &ClaimProposition, who: bool) -> Option<String> {
+        let entity = |e: &LexicalEntity, case| self.entity_word(e, case);
+        let mut words = Vec::new();
+        if who {
+            words.push("кто");
+        } else if let Some(actor) = &prop.subject {
+            words.push(entity(actor, CASE_NOM)?);
+        }
+        let stative = prop.predicate == ActionPredicate::SealIntact;
+        let impersonal = prop.subject.is_none() && !who;
+        if impersonal {
+            if let Some(obj) = &prop.object {
+                words.push(entity(obj, if stative { CASE_NOM } else { CASE_ACC })?);
+            }
+        }
+        if !prop.polarity {
+            words.push("не");
+        }
+        let feminine = matches!(
+            prop.subject,
+            Some(LexicalEntity::PersonName("Марфа" | "Дуня" | "Софья"))
+        );
+        let verb = self.entries.iter().find(|e| {
+            matches!(e.kind, LexTokenKind::Verb { pred, aspect, impersonal_pl }
+                if pred == prop.predicate && aspect == prop.aspect && impersonal_pl == impersonal)
+                && (stative
+                    || impersonal
+                    || (!who && feminine) == e.orth.trim_end_matches('́').ends_with('а'))
+        })?;
+        words.push(verb.orth);
+        if !impersonal {
+            if let Some(obj) = &prop.object {
+                words.push(entity(obj, CASE_ACC)?);
+            }
+        }
+        if let Some(tool) = &prop.instrument {
+            words.push(entity(tool, CASE_INS)?);
+        }
+        if let Some(place) = &prop.place {
+            words.push(if *place == LexicalEntity::PlaceKind("переправа") {
+                "на"
+            } else {
+                "в"
+            });
+            words.push(entity(place, CASE_LOC)?);
+        }
+        Some(words.join(" "))
+    }
+
+    fn entity_word(&self, entity: &LexicalEntity, case: u8) -> Option<&'static str> {
+        self.entries.iter().find_map(|e| {
+            let ok = match (e.kind, entity) {
+                (LexTokenKind::Person { canon, cases }, LexicalEntity::PersonName(n))
+                | (LexTokenKind::Object { canon, cases }, LexicalEntity::ObjectKind(n)) => {
+                    canon == *n && cases & case != 0
+                }
+                (LexTokenKind::Place(name), LexicalEntity::PlaceKind(n)) => name == *n,
+                _ => false,
+            };
+            ok.then_some(e.orth)
+        })
+    }
+
+    pub(crate) fn delivery_request(
+        &self,
+        recipient: &'static str,
+        item: &'static str,
+        destination: &str,
+    ) -> Option<String> {
+        let name = self.name_word(recipient)?;
+        let object = self.entity_word(&LexicalEntity::ObjectKind(item), CASE_ACC)?;
+        let place = match destination {
+            "переправа" => "перепра́ву",
+            "часовня" => "часо́вню",
+            "контора" => "конто́ру",
+            "лавка" => "ла́вку",
+            _ => return None,
+        };
+        let prep = if destination == "переправа" {
+            "на"
+        } else {
+            "в"
+        };
+        Some(format!("{name}, отнеси́ {object} {prep} {place}"))
+    }
+
+    pub(crate) fn name_word(&self, name: &'static str) -> Option<&'static str> {
+        self.entity_word(&LexicalEntity::PersonName(name), CASE_NOM)
+    }
+
     pub fn town_default() -> Self {
         let mut lex = Self { entries: Vec::new() };
 
@@ -1067,6 +1180,8 @@ impl RussianLexicon {
         lex.add("не", LexTokenKind::Negation);
         lex.add("ли", LexTokenKind::PolarParticle);
         lex.add("незна́ю", LexTokenKind::IgnorancePhrase);
+        lex.add("зна́ю", LexTokenKind::Know);
+        lex.add("зна́ешь", LexTokenKind::Know);
         lex.add("погляди́м", LexTokenKind::IgnorancePhrase);
         lex.add("ла́дно", LexTokenKind::AcceptWord);
         lex.add("сде́лаю", LexTokenKind::AcceptWord);
@@ -1125,9 +1240,11 @@ impl RussianLexicon {
             ("верну́л", ActionPredicate::Return, VerbalAspect::Perfective, false),
             ("возвраща́л", ActionPredicate::Return, VerbalAspect::Imperfective, false),
             ("уви́дел", ActionPredicate::See, VerbalAspect::Perfective, false),
+            ("ви́дели", ActionPredicate::See, VerbalAspect::Imperfective, true),
             ("ви́дел", ActionPredicate::See, VerbalAspect::Imperfective, false),
             ("пообеща́л", ActionPredicate::PledgeAct, VerbalAspect::Perfective, false),
             ("обеща́л", ActionPredicate::PledgeAct, VerbalAspect::Imperfective, false),
+            ("отнеси́", ActionPredicate::PledgeAct, VerbalAspect::Perfective, false),
             ("отнесу́", ActionPredicate::PledgeAct, VerbalAspect::Perfective, false),
         ];
         for (w, pred, aspect, impersonal_pl) in verbs {
@@ -1213,7 +1330,11 @@ impl RussianLexicon {
             ("по́чту", "контора"),
             ("напо́чту", "контора"),
             ("перепра́ве", "переправа"),
+            ("перепра́ву", "переправа"),
+            ("конто́ру", "контора"),
+            ("ла́вку", "лавка"),
             ("часо́вне", "часовня"),
+            ("часо́вню", "часовня"),
             ("до́ма", "дома_жилище"),
             ("дома́", "дома_здания"),
         ];
@@ -1228,31 +1349,11 @@ impl RussianLexicon {
     /// Inflect a semantic intent with the same town vocabulary used by the ear.
     /// An unavailable inflection fails closed instead of dropping a referent.
     pub fn wording(&self, act: &SpeechActIntent) -> Option<String> {
-        let find = |pred: &dyn Fn(LexTokenKind) -> bool| {
-            self.entries.iter().find(|e| pred(e.kind)).map(|e| e.orth)
-        };
-        let form = |entity: &LexicalEntity, case: u8| {
-            find(&|k| match (entity, k) {
-                (LexicalEntity::PersonName(n), LexTokenKind::Person { canon, cases })
-                | (LexicalEntity::ObjectKind(n), LexTokenKind::Object { canon, cases }) => {
-                    *n == canon && case & cases != 0
-                }
-                (LexicalEntity::PlaceKind(n), LexTokenKind::Place(p)) => *n == p,
-                _ => false,
-            })
-        };
-        let mut words = Vec::new();
-        let p = match act {
-            SpeechActIntent::Assert {
-                proposition,
-                source,
-                stance,
-            } => {
+        match act {
+            SpeechActIntent::Assert { proposition, source, stance } => {
+                let mut words = Vec::new();
                 match source {
-                    EvidentialSource::NamedReport(s) => {
-                        words.push(form(&LexicalEntity::PersonName(s), CASE_NOM)?);
-                        words.push("мол");
-                    }
+                    EvidentialSource::NamedReport(name) => { words.push(self.name_word(name)?); words.push("мол"); }
                     EvidentialSource::AnonymousReport => words.push("говоря́т"),
                     EvidentialSource::Direct => {}
                 }
@@ -1261,97 +1362,21 @@ impl RussianLexicon {
                     EpistemicStance::Dubitative => words.push("я́кобы"),
                     EpistemicStance::Vouch => {}
                 }
-                Some(proposition)
+                let body = self.claim_words(proposition)?;
+                words.push(&body);
+                Some(words.join(" "))
             }
-            SpeechActIntent::Ask { kind, focus } => {
-                if *kind != QuestionKind::PolarYesNo {
-                    words.push(find(&|k| matches!(k,LexTokenKind::Wh(x) if x==*kind))?);
-                }
-                focus.as_ref()
-            }
-            SpeechActIntent::Pledge { object, place } => {
-                words.push("отнесу́");
-                if let Some(o) = object {
-                    words.push(form(o, CASE_ACC)?);
-                }
-                if let Some(p) = place {
-                    match p {
-                        LexicalEntity::PlaceKind("контора") => words.push("напо́чту"),
-                        LexicalEntity::PlaceKind("часовня") => {
-                            words.push("к");
-                            words.push("часо́вне");
-                        }
-                        _ => {
-                            words.push("к");
-                            words.push(form(p, CASE_LOC)?);
-                        }
-                    }
-                }
-                None
-            }
-            SpeechActIntent::Accept => return Some("ла́дно".into()),
-            SpeechActIntent::Refuse => return Some("отка́зываюсь".into()),
-            SpeechActIntent::Evade => return Some("не зна́ю".into()),
-            SpeechActIntent::Recite { .. } => return None,
-        };
-        if let Some(p) = p {
-            if let Some(s) = &p.subject {
-                words.push(form(s, CASE_NOM)?);
-            }
-            if !p.polarity {
-                words.push("не");
-            }
-            // Who supplies a nominative subject even though its identity is open.
-            let impersonal = p.subject.is_none()
-                && !matches!(
-                    act,
-                    SpeechActIntent::Ask {
-                        kind: QuestionKind::Who,
-                        ..
-                    }
-                );
-            let verb = match (p.predicate, p.aspect, impersonal) {
-                (ActionPredicate::BreakSeal, VerbalAspect::Perfective, false) => "снял",
-                _ => find(&|k| {
-                    matches!(k,LexTokenKind::Verb{pred,aspect,impersonal_pl} if
-                    pred==p.predicate && aspect==p.aspect && impersonal==impersonal_pl)
-                })?,
-            };
-            let obj = if let Some(o) = &p.object {
-                Some(form(
-                    o,
-                    if p.predicate == ActionPredicate::SealIntact {
-                        CASE_NOM
-                    } else {
-                        CASE_ACC
-                    },
-                )?)
-            } else {
-                None
-            };
-            if impersonal {
-                if let Some(o) = obj {
-                    words.push(o);
-                }
-                words.push(verb);
-            } else {
-                words.push(verb);
-                if let Some(o) = obj {
-                    words.push(o);
-                }
-            }
-            if let Some(i) = &p.instrument {
-                words.push(form(i, CASE_INS)?);
-            }
-            if let Some(l) = &p.place {
-                words.push("в");
-                words.push(form(l, CASE_LOC)?);
-            }
+            SpeechActIntent::Ask { kind: QuestionKind::HowKnow, focus: None } => Some("отку́да зна́ешь".into()),
+            SpeechActIntent::Ask { kind, focus } => match focus {
+                Some(p) => self.question_words(*kind, p),
+                None => self.entries.iter().find(|e| matches!(e.kind, LexTokenKind::Wh(k) if k == *kind)).map(|e| e.orth.to_owned()),
+            },
+            SpeechActIntent::Pledge { promisor, object: Some(LexicalEntity::ObjectKind(item)), place: Some(LexicalEntity::PlaceKind(dest)) } => self.delivery_request(promisor, item, dest),
+            SpeechActIntent::Accept => Some("ла́дно".into()),
+            SpeechActIntent::Refuse => Some("отка́зываюсь".into()),
+            SpeechActIntent::Evade => Some("не зна́ю".into()),
+            SpeechActIntent::Pledge { .. } | SpeechActIntent::Recite { .. } => None,
         }
-        if words.is_empty() {
-            return None;
-        }
-        Some(words.join(" "))
     }
 
     fn add(&mut self, stress_marked: &'static str, kind: LexTokenKind) {
@@ -1728,6 +1753,7 @@ fn interpret_tokens(
     let mut nom_acc_obj: Option<LexicalEntity> = None;
     let mut ins_obj: Option<LexicalEntity> = None;
     let mut place: Option<LexicalEntity> = None;
+    let mut saw_know = false;
     let mut saw_ignorance = false;
     let mut saw_accept = false;
     let mut saw_refuse = false;
@@ -1742,6 +1768,7 @@ fn interpret_tokens(
             LexTokenKind::Negation => negated = true,
             LexTokenKind::PolarParticle => saw_li = true,
             LexTokenKind::Wh(q) => wh = Some(q),
+            LexTokenKind::Know => saw_know = true,
             LexTokenKind::IgnorancePhrase => saw_ignorance = true,
             LexTokenKind::AcceptWord => saw_accept = true,
             LexTokenKind::RefuseWord => saw_refuse = true,
@@ -1779,7 +1806,7 @@ fn interpret_tokens(
     if saw_accept && verb.is_none() {
         return Some(ParsedSpeechAct::Accept);
     }
-    if saw_ignorance {
+    if saw_ignorance || (saw_know && negated && wh.is_none()) {
         return Some(ParsedSpeechAct::Evade);
     }
 
@@ -1850,7 +1877,10 @@ fn interpret_tokens(
     if let Some(q_kind) = wh {
         return Some(ParsedSpeechAct::Ask {
             kind: q_kind,
-            focus: prop,
+            focus: if q_kind==QuestionKind::Where && prop.is_none() {
+                subject_name.map(|name|ClaimProposition{subject:None,predicate:ActionPredicate::See,aspect:VerbalAspect::Imperfective,
+                    object:Some(LexicalEntity::PersonName(name)),instrument:None,place:None,polarity:true})
+            } else {prop},
         });
     }
 
