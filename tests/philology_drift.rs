@@ -89,15 +89,16 @@ fn twelve_generations_reperform_the_heard_memory() {
     ] {
         let tradition = Tradition::new(valley);
         let first_losses = if valley == Valley::North {
-            [2, 5, 1, 1, 1, 1, 1]
+            [2, 5, 1, 1, 1, 1, 1, 2]
         } else {
-            [1, 4, 7, 1, 1, 1, 4]
+            [1, 4, 7, 1, 1, 1, 4, 3]
         };
         for (i, charm) in CORPUS[..6].iter().chain([&RIDGE, &CORPUS[6]]).enumerate() {
             let founder = read_score(charm.score).unwrap();
             let law = CharmLaw::measure(&founder);
             assert_eq!(law.beats.len(), 2);
             assert!(law.works(&founder));
+            assert!(!law.alliteration.is_empty());
             if charm.title == "Дождик" {
                 assert_eq!(
                     law.beats,
@@ -113,21 +114,19 @@ fn twelve_generations_reperform_the_heard_memory() {
                 syllables.push(hop.memory.iter().filter(|s| s.phone.is_vowel()).count());
             }
             println!("{valley:?} {} {curve} {syllables:?}", charm.title);
-            if i < first_losses.len() {
-                assert_eq!(
-                    curve,
-                    format!(
-                        "{}{}",
-                        "+".repeat(first_losses[i] - 1),
-                        ".".repeat(13 - first_losses[i])
-                    )
-                );
-            }
+            assert_eq!(
+                curve,
+                format!(
+                    "{}{}",
+                    "+".repeat(first_losses[i] - 1),
+                    ".".repeat(13 - first_losses[i])
+                )
+            );
             assert_eq!(history.len(), 12);
             if charm.title == RIDGE.title {
                 assert_ne!(history[0].memory, founder);
                 if valley != Valley::North {
-                    assert!(syllables[11] < syllables[0]);
+                    assert_eq!(syllables, [11, 11, 11, 11, 11, 10, 10, 9, 9, 9, 9, 9]);
                 }
             }
         }
@@ -181,7 +180,7 @@ fn compare_only_the_two_descendant_recordings() {
     let law = CharmLaw::measure(&founder);
     let ns = n.chain(&founder, 12, hearth(), 1106);
     let ss = s.chain(&founder, 12, wind(), 2206);
-    let mut distances = Vec::new();
+
     for g in 1usize..=12 {
         let count = g.try_into().unwrap();
         let (nr, sr) = (&ns[g - 1], &ss[g - 1]);
@@ -200,12 +199,12 @@ fn compare_only_the_two_descendant_recordings() {
         if g == 3 {
             assert!(active[2]);
             assert!(support[2] > support[0] && support[2] > support[1]);
+            assert!(matches!(errors, [Some(n), Some(s), Some(0)] if n > 0 && s > 0));
         }
-        distances.push(errors);
+        if g == 4 {
+            assert_eq!(errors[2], Some(1));
+        }
     }
-    assert_eq!(distances[2][2], Some(0));
-    assert!(distances[2][0] > Some(0) && distances[2][1] > Some(0));
-    assert!(distances[3][2] > Some(0));
 }
 
 #[test]
@@ -221,6 +220,26 @@ fn close_hearth_preserves_complementary_contrasts_after_syncope() {
         let south = s.chain(&founder, 12, channel, 2200 + index);
         for g in [3usize, 6, 12] {
             let count = g.try_into().unwrap();
+            if g == 12 && charm.title == "Оратай" {
+                // An independent fieldworker listens to the *same* worn G12
+                // singers from farther away, retaining competing analyses.
+                let capture = |pass: &Passage, distance, seed| {
+                    let field = recite(&pass.spoken).transmit_sampled(distance, seed, None);
+                    assert!(field.arcs.len() > pass.spoken.len());
+                    field
+                };
+                let nf = capture(&north[g - 1], hearth(), 12);
+                let sf = capture(&south[g - 1], wind(), 12);
+                let na = n.ancestors(&nf, count);
+                let sa = s.ancestors(&sf, count);
+                let forms = [na.phones(), sa.phones(), na.common(&sa).phones()];
+                let errors = forms
+                    .each_ref()
+                    .map(|f| f.most_likely().map(|v| edits(&founder, &v)));
+                println!("Оратай G12 independent field recordings, edits {errors:?}, {} reference phones",
+                    founder.iter().filter(|s| s.phone.is_segmental()).count());
+                assert!(matches!(errors, [Some(n), Some(s), Some(0)] if n > 0 && s > 0));
+            }
             let na = n.ancestors(&north[g - 1].heard, count);
             let sa = s.ancestors(&south[g - 1].heard, count);
             let both = na.common(&sa);
