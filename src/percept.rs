@@ -91,6 +91,7 @@ impl PlaceCue {
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum PitchRegister {
+    Unmeasured,
     LowBass,
     Baritone,
     TenorContralto,
@@ -100,6 +101,7 @@ pub enum PitchRegister {
 impl PitchRegister {
     pub fn ordinal_index(self) -> i32 {
         match self {
+            PitchRegister::Unmeasured => -1,
             PitchRegister::LowBass => 0,
             PitchRegister::Baritone => 1,
             PitchRegister::TenorContralto => 2,
@@ -109,6 +111,7 @@ impl PitchRegister {
 
     fn tag(self) -> u8 {
         match self {
+            PitchRegister::Unmeasured => 0,
             PitchRegister::LowBass => 1,
             PitchRegister::Baritone => 2,
             PitchRegister::TenorContralto => 3,
@@ -1047,6 +1050,9 @@ impl TrackHypothesis {
 }
 
 fn voice_register_likelihood(prior_reg: PitchRegister, cue: &VoiceCue) -> f32 {
+    if cue.register == PitchRegister::Unmeasured {
+        return 0.25;
+    }
     let dist = (prior_reg.ordinal_index() - cue.register.ordinal_index()).abs();
     let clarity = ((cue.snr_db + 8.0) / 24.0).clamp(0.15, 1.0);
     let sharp = match dist {

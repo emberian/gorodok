@@ -3,8 +3,9 @@
 //! `indistinguishable` resident-view equivalence, and `replay_without_event` counterfactual
 //! witness erasure.
 
+use crate::audio::{Barrier, Models, RoomChannel};
 use crate::epistemic::{
-    AuditGrade, AuditRefusal, AuthorizedUtterance, EpistemicAuditor, LieRecord, UtteranceProposal,
+    AuditGrade, AuditRefusal, AuthorizedUtterance, EpistemicAuditor, LieRecord, ProposedUtterance,
 };
 use crate::hash::{Digest32, Hasher};
 use crate::ledger::{
@@ -16,10 +17,11 @@ use crate::ledger::{
     RightEntry, RightId, SealFacet, ThingId, ThingKind, ThingState, WorldLedger,
 };
 use crate::percept::{
-    ResidentEndowment, AcousticCueKind, DayPart, InhabitantPercept, ObjectFacetCue,
-    PerceptObservation, PerceptSeq, PitchRegister, PlaceCue, PrivateMemory, RelativeDirection,
+    AcousticCueKind, DayPart, InhabitantPercept, ObjectFacetCue, PerceptObservation, PerceptSeq,
+    PitchRegister, PlaceCue, PrivateMemory, RelativeDirection, ResidentEndowment,
     ResidentPerceptLog, TactileOutcome, VisualActorCue, VisualTransitionKind, VoiceCue,
 };
+use crate::phoneme::PhonemeLattice;
 use crate::phoneme::{BandAttenuation, SoundChangeTransducer};
 use crate::russian::{ActionPredicate, DialectProfile, ParsedSpeechAct, RussianLexicon};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,6 +32,7 @@ pub struct ResidentProfile {
     pub id: ResidentId,
     pub name: &'static str,
     pub role: &'static str,
+    pub silero_voice: &'static str,
     pub dialect: DialectProfile,
     pub coat: &'static str,
     pub stature: &'static str,
@@ -112,24 +115,24 @@ pub enum WorldVerb {
         addressee: ResidentId,
         spec: ObligationSpec,
         deadline_bell: u32,
-        proposal: UtteranceProposal,
+        proposal: ProposedUtterance,
     },
     Fulfill {
         obligation_id: ObligationId,
     },
     // 9-12: Communicative (all spoken acts emit `PhonemeLattice`s!)
     Assert {
-        proposal: UtteranceProposal,
+        proposal: ProposedUtterance,
     },
     Ask {
-        proposal: UtteranceProposal,
+        proposal: ProposedUtterance,
     },
     Evade {
-        proposal: UtteranceProposal,
+        proposal: ProposedUtterance,
         responding_to: Option<ObligationId>,
     },
     Recite {
-        proposal: UtteranceProposal,
+        proposal: ProposedUtterance,
     },
 }
 
@@ -160,6 +163,7 @@ pub enum PhysicalEmission {
     },
     Spoken {
         utterance: AuthorizedUtterance,
+        received: BTreeMap<ResidentId, PhonemeLattice>,
         source_db: f32,
         speaker_cut_causes: Vec<EventId>,
     },
@@ -190,6 +194,7 @@ pub struct CausalEvent {
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum EngineError {
+    Audio(String),
     UnknownResident(ResidentId),
     UnknownPlace(PlaceId),
     UnknownPortal(PortalId),
@@ -326,10 +331,54 @@ impl World {
         }
     }
 
+    /// A visitor's captured sound becomes one sealed, replayable local percept.
+    pub fn hear_visitor(
+        &mut self,
+        listener: ResidentId,
+        lattice: crate::phoneme::PhonemeLattice,
+        voice: VoiceCue,
+    ) -> Result<PerceptSeq, EngineError> {
+        let place_id = self
+            .ledger
+            .resident_place(listener)
+            .ok_or(EngineError::UnknownResident(listener))?;
+        let place = self
+            .ledger
+            .place(place_id)
+            .ok_or(EngineError::UnknownPlace(place_id))?;
+        let cue = PlaceCue {
+            archetype: place.archetype,
+            indoor: place.indoor,
+            light_level: self.effective_room_light(place_id, place),
+        };
+        let day = DayPart::observe(self.current_day_part, place.sky_visible);
+        let holdings = self.held_things(listener);
+        let tick = self.events.last().map_or(0, |e| e.tick_ms + 1);
+        Ok(self
+            .percept_logs
+            .get_mut(&listener)
+            .ok_or(EngineError::UnknownResident(listener))?
+            .record_observation(
+                day,
+                cue,
+                PerceptObservation::Speech {
+                    voice,
+                    co_visible_actor: None,
+                    lattice,
+                },
+                vec![],
+                vec![],
+                tick,
+                BandAttenuation::OPEN_QUIET_ROOM,
+                0,
+                holdings,
+            ))
+    }
+
     pub fn verify_utterance_for_resident(
         &self,
         resident: ResidentId,
-        proposal: &UtteranceProposal,
+        proposal: &ProposedUtterance,
     ) -> Result<AuthorizedUtterance, EngineError> {
         let prof = self
             .residents
@@ -428,6 +477,14 @@ impl World {
     }
 
     pub fn commit(&mut self, input: ScheduledInput) -> Result<EventId, EngineError> {
+        self.commit_with_audio(input, None)
+    }
+
+    pub fn commit_with_audio(
+        &mut self,
+        input: ScheduledInput,
+        models: Option<&mut Models>,
+    ) -> Result<EventId, EngineError> {
         match &input {
             ScheduledInput::EnvironmentalBell {
                 tick_ms,
@@ -439,7 +496,7 @@ impl World {
                 tick_ms,
                 actor,
                 verb,
-            } => self.commit_resident_action(*tick_ms, *actor, verb.clone(), input),
+            } => self.commit_resident_action(*tick_ms, *actor, verb.clone(), input, models),
         }
     }
 
@@ -618,12 +675,134 @@ impl World {
         }
     }
 
+    fn prepare_speech(
+        &self,
+        actor: ResidentId,
+        proposal: &ProposedUtterance,
+        source_db: f32,
+        mut models: Option<&mut Models>,
+    ) -> Result<(AuthorizedUtterance, BTreeMap<ResidentId, PhonemeLattice>), EngineError> {
+        let profile = &self.residents[&actor];
+        let log = self.visible_percepts(actor);
+        let memory = self.build_private_memory(actor);
+        let place = self
+            .ledger
+            .resident_place(actor)
+            .ok_or(EngineError::UnknownResident(actor))?;
+        let dry = RoomChannel {
+            metres: 1.,
+            barrier: Barrier::Open,
+            noise_dbfs: f32::NEG_INFINITY,
+            seed: 0,
+        };
+        let (emitted, auth) = if let Some(m) = models.as_deref_mut() {
+            let (wave, lattice) = crate::audio::realize_utterance(
+                m,
+                log,
+                &self.lexicon,
+                proposal,
+                profile.silero_voice,
+                dry,
+            )
+            .map_err(|e| EngineError::Audio(e.to_string()))?;
+            (
+                Some(wave),
+                EpistemicAuditor::verify_realization(
+                    log,
+                    &memory,
+                    &self.lexicon,
+                    profile.dialect,
+                    proposal,
+                    lattice,
+                )?,
+            )
+        } else {
+            (
+                None,
+                EpistemicAuditor::verify_utterance(
+                    log,
+                    &memory,
+                    &self.lexicon,
+                    profile.dialect,
+                    proposal,
+                )?,
+            )
+        };
+        let mut clean = auth.lattice.clone();
+        clean.snr_db = source_db - 40.;
+        let mut received = BTreeMap::new();
+        for (&rid, ear) in &self.residents {
+            let Some(dst) = self.ledger.resident_place(rid) else {
+                continue;
+            };
+            let Some(room) = self.ledger.place(dst) else {
+                continue;
+            };
+            let (band, dir, _) = self.receiver_channel(place, rid, dst, room);
+            let seed = mix_channel_seed(self.world_seed, self.events.len() as u64, rid.0);
+            let lattice = if let (Some(m), Some(wave)) = (models.as_deref_mut(), &emitted) {
+                let (barrier, insertion_loss) = match dir {
+                    RelativeDirection::ThroughShutterOrWindow => (Barrier::LatchedShutter, 13.),
+                    RelativeDirection::ThroughDoorway | RelativeDirection::DistantExterior
+                        if band.is_low_pass_muffled() =>
+                    {
+                        (Barrier::TimberDoor, 9.)
+                    }
+                    _ => (Barrier::Open, 0.),
+                };
+                let channel = RoomChannel {
+                    metres: 10f32.powf((band.mid_loss_db - insertion_loss).max(0.) / 20.),
+                    barrier,
+                    noise_dbfs: band.ambient_noise_db - source_db - 20.,
+                    seed,
+                };
+                m.hear(&channel.receive(wave))
+                    .map_err(|e| EngineError::Audio(e.to_string()))?
+            } else {
+                clean.transmit_sampled(band, seed, ear.ear_transducer.as_ref())
+            };
+            // Check the actual receiver distribution before committing any
+            // ledger transition. Reuse this one draw when sealing the log.
+            if lattice.snr_db >= -6. {
+                EpistemicAuditor::audit_hearing(
+                    log,
+                    &memory,
+                    &self.lexicon,
+                    profile.dialect,
+                    proposal,
+                    &lattice,
+                )?;
+            }
+            received.insert(rid, lattice);
+        }
+        Ok((auth, received))
+    }
+
+    fn receiver_channel(
+        &self,
+        src: PlaceId,
+        rid: ResidentId,
+        dst: PlaceId,
+        room: &PlaceState,
+    ) -> (BandAttenuation, RelativeDirection, f32) {
+        let (mut band, dir, vis) =
+            self.channel_between(src, dst, room, self.ledger.rain_noise_db());
+        if dir != RelativeDirection::SameRoom
+            && self.holds_instrument(&self.held_things(rid), InstrumentKind::EarHorn)
+        {
+            band.mid_loss_db = (band.mid_loss_db - 5.).max(0.);
+            band.high_loss_db = (band.high_loss_db - 4.).max(0.);
+        }
+        (band, dir, vis)
+    }
+
     fn commit_resident_action(
         &mut self,
         tick_ms: u64,
         actor: ResidentId,
         verb: WorldVerb,
         raw_input: ScheduledInput,
+        models: Option<&mut Models>,
     ) -> Result<EventId, EngineError> {
         if !self.residents.contains_key(&actor) {
             return Err(EngineError::UnknownResident(actor));
@@ -633,7 +812,7 @@ impl World {
             WorldVerb::Assert { proposal }
             | WorldVerb::Ask { proposal }
             | WorldVerb::Recite { proposal } => {
-                let auth = self.verify_utterance_for_resident(actor, proposal)?;
+                let (auth,received) = self.prepare_speech(actor, proposal, 68., models)?;
                 let mut declared = BTreeSet::new();
                 declared.insert(LedgerKey::ResidentPlace(actor));
                 let mut snap = ReadSnapshot::new(&self.ledger, declared.clone());
@@ -641,9 +820,6 @@ impl World {
                 let actual_reads = snap.actual_reads().clone();
                 let parents = snap.causal_parents();
                 let epistemic_ancestors = self.collect_speaker_seal_causes(actor);
-                let seq = self.events.len() as u64;
-                self.private_audit_grades
-                    .push((seq, actor, auth.grade.clone()));
                 return self.finalize_and_observe(
                     tick_ms,
                     actor_place,
@@ -658,6 +834,7 @@ impl World {
                     raw_input,
                     PhysicalEmission::Spoken {
                         utterance: auth,
+                        received,
                         source_db: 68.0,
                         speaker_cut_causes: Vec::new(),
                     },
@@ -667,7 +844,7 @@ impl World {
                 proposal,
                 responding_to,
             } => {
-                let auth = self.verify_utterance_for_resident(actor, proposal)?;
+                let (auth,received) = self.prepare_speech(actor, proposal, 67., models)?;
                 let mut declared = BTreeSet::new();
                 declared.insert(LedgerKey::ResidentPlace(actor));
                 if let Some(ob_id) = responding_to {
@@ -695,9 +872,6 @@ impl World {
                 let actual_reads = snap.actual_reads().clone();
                 let parents = snap.causal_parents();
                 let epistemic_ancestors = self.collect_speaker_seal_causes(actor);
-                let seq = self.events.len() as u64;
-                self.private_audit_grades
-                    .push((seq, actor, auth.grade.clone()));
                 return self.finalize_and_observe(
                     tick_ms,
                     actor_place,
@@ -712,6 +886,7 @@ impl World {
                     raw_input,
                     PhysicalEmission::Spoken {
                         utterance: auth,
+                        received,
                         source_db: 67.0,
                         speaker_cut_causes: Vec::new(),
                     },
@@ -724,7 +899,7 @@ impl World {
                 deadline_bell,
                 proposal,
             } => {
-                let auth = self.verify_utterance_for_resident(actor, proposal)?;
+                let (auth,received) = self.prepare_speech(actor, proposal, 69., models)?;
                 let mut declared = BTreeSet::new();
                 declared.insert(LedgerKey::ResidentPlace(actor));
                 declared.insert(LedgerKey::Obligation(*obligation_id));
@@ -748,9 +923,6 @@ impl World {
                 let actual_reads = snap.actual_reads().clone();
                 let parents = snap.causal_parents();
                 let epistemic_ancestors = self.collect_speaker_seal_causes(actor);
-                let seq = self.events.len() as u64;
-                self.private_audit_grades
-                    .push((seq, actor, auth.grade.clone()));
                 return self.finalize_and_observe(
                     tick_ms,
                     actor_place,
@@ -765,6 +937,7 @@ impl World {
                     raw_input,
                     PhysicalEmission::Spoken {
                         utterance: auth,
+                        received,
                         source_db: 69.0,
                         speaker_cut_causes: Vec::new(),
                     },
@@ -1528,6 +1701,12 @@ impl World {
             input: input.clone(),
             emission,
         };
+        if let (Some(speaker), PhysicalEmission::Spoken { utterance, .. }) =
+            (ev.actor, &ev.emission)
+        {
+            self.private_audit_grades
+                .push((seq, speaker, utterance.grade.clone()));
+        }
         self.observe_event(&ev);
         self.events.push(ev);
         self.schedule_log.push(input);
@@ -1552,14 +1731,7 @@ impl World {
             };
             let holdings = self.held_things(rid);
             let has_loupe = self.holds_instrument(&holdings, InstrumentKind::SealLoupe);
-            let has_ear_horn = self.holds_instrument(&holdings, InstrumentKind::EarHorn);
-
-            let (mut band, direction, vis_trans) =
-                self.channel_between(ev.place, obs_place_id, &obs_place, rain_db);
-            if has_ear_horn && direction != RelativeDirection::SameRoom {
-                band.mid_loss_db = (band.mid_loss_db - 5.0).max(0.0);
-                band.high_loss_db = (band.high_loss_db - 4.0).max(0.0);
-            }
+            let (band,direction,vis_trans)=self.receiver_channel(ev.place,rid,obs_place_id,&obs_place);
 
             let src_light = self
                 .ledger
@@ -1620,18 +1792,10 @@ impl World {
                         );
                     }
                 }
-                PhysicalEmission::Spoken {
-                    utterance,
-                    source_db,
-                    ..
-                } => {
+                PhysicalEmission::Spoken { received, .. } => {
                     let speaker_id = ev.actor.unwrap();
                     let speaker_prof = &self.residents[&speaker_id];
-                    let obs_ear = self.residents[&rid].ear_transducer.as_ref();
-
-                    let mut src_lat = utterance.lattice.clone();
-                    src_lat.snr_db = *source_db - 40.0;
-                    let rx_lat = src_lat.transmit_sampled(band, channel_seed, obs_ear);
+                    let rx_lat = received[&rid].clone();
 
                     if rx_lat.snr_db >= -6.0 {
                         let co_vis = if seen_clarity >= 0.22 {

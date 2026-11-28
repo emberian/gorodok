@@ -12,6 +12,7 @@ use crate::percept::{
     VisualTransitionKind,
 };
 use crate::phoneme::{IntonationContour, Phone, PhonemeLattice};
+pub use crate::russian::SpeechActIntent;
 use crate::russian::{
     synthesize_russian_lattice, ActionPredicate, ClaimProposition, DialectProfile, EpistemicStance,
     EvidentialSource, LexicalEntity, ParsedSpeechAct, QuestionKind, RussianLexicon, VerbalAspect,
@@ -141,12 +142,12 @@ pub enum UtteranceMode {
     /// Non-assertoric speech act (`Ask`, `Accept`, `Refuse`, `Evade`, `Pledge`).
     NonAssertoric,
     /// Oral performance of a previously heard verse lattice or read inscription at `source_seq`.
-    Recite { source_seq: PerceptSeq },
+    Recite,
 }
 
 #[derive(Clone, PartialEq, Debug)]
-pub struct UtteranceProposal {
-    pub stress_marked_russian: String,
+pub struct ProposedUtterance {
+    pub act: SpeechActIntent,
     pub contour: IntonationContour,
     pub mode: UtteranceMode,
 }
@@ -160,6 +161,7 @@ pub struct AuthorizedUtterance {
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum AuditRefusal {
+    UnlicensedAmbiguousParse,
     EmptyOrUnparseableUtterance,
     PerceptOutOfBounds(PerceptSeq),
     OutsideEpistemicCone(&'static str),
@@ -189,6 +191,76 @@ pub enum AuditRefusal {
     UnauthorizedClaimSmuggledInVerse,
 }
 
+/// The most general testimony a listener may repeat drops the object and
+/// weakens perfective to imperfective. Every member of that group contributes.
+fn contributes_to_testimony(
+    h: &crate::russian::LatticeParseHypothesis,
+    readings: &[crate::russian::LatticeParseHypothesis],
+) -> bool {
+    let ParsedSpeechAct::Assert { proposition: p, .. } = &h.act else {
+        return h.posterior >= TAU_HEAR;
+    };
+    readings
+        .iter()
+        .filter(|r| {
+            matches!(&r.act,ParsedSpeechAct::Assert{proposition:q,..}
+        if p.predicate==q.predicate && p.subject==q.subject && p.polarity==q.polarity)
+        })
+        .map(|r| r.posterior)
+        .sum::<f32>()
+        >= TAU_HEAR
+}
+
+pub fn realize_symbolic(
+    log: &[InhabitantPercept],
+    lex: &RussianLexicon,
+    dialect: DialectProfile,
+    proposal: &ProposedUtterance,
+) -> Result<PhonemeLattice, AuditRefusal> {
+    let wording = match proposal.act {
+        SpeechActIntent::Recite { source_seq } => {
+            let p = log
+                .get(source_seq.0 as usize)
+                .ok_or(AuditRefusal::PerceptOutOfBounds(source_seq))?;
+            match &p.observation {
+                PerceptObservation::Speech { lattice, .. } => return Ok(lattice.clone()),
+                PerceptObservation::Visual { objects, .. } => objects
+                    .iter()
+                    .find_map(|o| o.inscription_text)
+                    .map(str::to_owned),
+                _ => None,
+            }
+            .ok_or(AuditRefusal::ReciteSourceNotVerseOrInscription(source_seq))?
+        }
+        _ => lex
+            .wording(&proposal.act)
+            .ok_or(AuditRefusal::EmptyOrUnparseableUtterance)?,
+    };
+    Ok(synthesize_russian_lattice(
+        &wording,
+        dialect,
+        proposal.contour,
+        26.,
+    ))
+}
+
+fn check_recited_claims(
+    emitted: &[crate::russian::LatticeParseHypothesis],
+    source: &[crate::russian::LatticeParseHypothesis],
+) -> Result<(), AuditRefusal> {
+    for h in emitted {
+        if matches!(h.act, ParsedSpeechAct::Assert { .. })
+            && contributes_to_testimony(h, emitted)
+            && !source
+                .iter()
+                .any(|s| s.act == h.act && contributes_to_testimony(s, source))
+        {
+            return Err(AuditRefusal::UnauthorizedClaimSmuggledInVerse);
+        }
+    }
+    Ok(())
+}
+
 pub struct EpistemicAuditor;
 
 impl EpistemicAuditor {
@@ -198,88 +270,142 @@ impl EpistemicAuditor {
         memory: &PrivateMemory,
         lexicon: &RussianLexicon,
         speaker_dialect: DialectProfile,
-        proposal: &UtteranceProposal,
+        proposal: &ProposedUtterance,
     ) -> Result<AuthorizedUtterance, AuditRefusal> {
-        let lattice = synthesize_russian_lattice(
-            &proposal.stress_marked_russian,
+        let lattice = realize_symbolic(log_prefix, lexicon, speaker_dialect, proposal)?;
+        Self::verify_realization(
+            log_prefix,
+            memory,
+            lexicon,
             speaker_dialect,
-            proposal.contour,
-            26.0,
-        );
-        let dist = lexicon.parse_distribution(&lattice, 6);
+            proposal,
+            lattice,
+        )
+    }
 
-        match &proposal.mode {
-            UtteranceMode::Recite { source_seq } => {
-                Self::verify_recite(log_prefix, lexicon, speaker_dialect, *source_seq, lattice, &dist.hypotheses)
+    /// The same gate is used for symbolic and measured performances.
+    pub fn verify_realization(
+        log_prefix: &[InhabitantPercept],
+        memory: &PrivateMemory,
+        lexicon: &RussianLexicon,
+        speaker_dialect: DialectProfile,
+        proposal: &ProposedUtterance,
+        lattice: PhonemeLattice,
+    ) -> Result<AuthorizedUtterance, AuditRefusal> {
+        if let SpeechActIntent::Recite { source_seq } = proposal.act {
+            if proposal.mode != UtteranceMode::Recite {
+                return Err(AuditRefusal::SpeechActMismatchWithMode);
             }
-            UtteranceMode::NonAssertoric => {
-                let top = dist
-                    .hypotheses
-                    .first()
-                    .ok_or(AuditRefusal::EmptyOrUnparseableUtterance)?;
-                match &top.act {
-                    ParsedSpeechAct::Ask { kind, focus } => {
-                        if let Some(prop) = focus {
-                            Self::check_referent_closure(log_prefix, memory, lexicon, prop)?;
-                            if matches!(
-                                kind,
-                                QuestionKind::When | QuestionKind::WithWhat | QuestionKind::HowKnow
-                            ) && prop.subject.is_some()
-                                && !Self::any_acquaintance_with_episode(log_prefix, lexicon, prop)
-                            {
-                                return Err(AuditRefusal::LoadedQuestionPresuppositionUnsupported);
-                            }
-                        }
-                        Ok(AuthorizedUtterance {
-                            lattice,
-                            primary_act: Some(top.act.clone()),
-                            grade: AuditGrade::Sufficient,
-                        })
+            let dist = lexicon.parse_distribution(&lattice, usize::MAX);
+            return Self::verify_recite(
+                log_prefix,
+                lexicon,
+                speaker_dialect,
+                source_seq,
+                lattice,
+                &dist.hypotheses,
+            );
+        }
+        let intent = proposal
+            .act
+            .meaning()
+            .ok_or(AuditRefusal::EmptyOrUnparseableUtterance)?;
+        let grade = Self::license(log_prefix, memory, lexicon, &intent, &proposal.mode)?;
+        Self::audit_hearing(log_prefix,memory,lexicon,speaker_dialect,proposal,&lattice)?;
+        Ok(AuthorizedUtterance {
+            lattice,
+            primary_act: Some(intent),
+            grade,
+        })
+    }
+
+    pub(crate) fn audit_hearing(
+        log: &[InhabitantPercept],
+        memory: &PrivateMemory,
+        lex: &RussianLexicon,
+        dialect: DialectProfile,
+        proposal: &ProposedUtterance,
+        lattice: &PhonemeLattice,
+    ) -> Result<(), AuditRefusal> {
+        // No union of represented hypotheses can exceed the entire retained mass.
+        if lattice.retained_mass < TAU_HEAR { return Ok(()); }
+        let dist = lex.parse_distribution(lattice, usize::MAX);
+        if matches!(proposal.act, SpeechActIntent::Recite { .. }) {
+            let source = realize_symbolic(log, lex, dialect, proposal)?;
+            let permitted = lex.parse_distribution(&source, usize::MAX);
+            check_recited_claims(&dist.hypotheses, &permitted.hypotheses)
+        } else {
+            Self::audit_readings(log, memory, lex, &proposal.mode, &dist.hypotheses)
+        }
+    }
+
+    fn audit_readings(
+        log: &[InhabitantPercept],
+        memory: &PrivateMemory,
+        lexicon: &RussianLexicon,
+        mode: &UtteranceMode,
+        readings: &[crate::russian::LatticeParseHypothesis],
+    ) -> Result<(), AuditRefusal> {
+        for h in readings {
+            if contributes_to_testimony(h, readings)
+                && Self::license(log, memory, lexicon, &h.act, mode).is_err()
+            {
+                return Err(AuditRefusal::UnlicensedAmbiguousParse);
+            }
+        }
+        Ok(())
+    }
+
+    fn license(
+        log_prefix: &[InhabitantPercept],
+        memory: &PrivateMemory,
+        lexicon: &RussianLexicon,
+        act: &ParsedSpeechAct,
+        mode: &UtteranceMode,
+    ) -> Result<AuditGrade, AuditRefusal> {
+        match (mode, act) {
+            (UtteranceMode::NonAssertoric, ParsedSpeechAct::Ask { kind, focus }) => {
+                if let Some(prop) = focus {
+                    Self::check_referent_closure(log_prefix, memory, lexicon, prop)?;
+                    if matches!(
+                        kind,
+                        QuestionKind::When | QuestionKind::WithWhat | QuestionKind::HowKnow
+                    ) && prop.subject.is_some()
+                        && !Self::any_acquaintance_with_episode(log_prefix, lexicon, prop)
+                    {
+                        return Err(AuditRefusal::LoadedQuestionPresuppositionUnsupported);
                     }
-                    ParsedSpeechAct::Pledge { object, place, .. } => {
-                        if let Some(LexicalEntity::ObjectKind(obj)) = object {
-                            if !Self::object_known(log_prefix, lexicon, obj) {
-                                return Err(AuditRefusal::OutsideEpistemicCone(obj));
-                            }
-                        }
-                        if let Some(LexicalEntity::PlaceKind(pl)) = place {
-                            if !memory.is_known_place(pl) && !Self::place_seen(log_prefix, pl) {
-                                return Err(AuditRefusal::OutsideEpistemicCone(pl));
-                            }
-                        }
-                        Ok(AuthorizedUtterance {
-                            lattice,
-                            primary_act: Some(top.act.clone()),
-                            grade: AuditGrade::Sufficient,
-                        })
-                    }
-                    ParsedSpeechAct::Accept | ParsedSpeechAct::Refuse | ParsedSpeechAct::Evade => {
-                        Ok(AuthorizedUtterance {
-                            lattice,
-                            primary_act: Some(top.act.clone()),
-                            grade: AuditGrade::Sufficient,
-                        })
-                    }
-                    ParsedSpeechAct::Assert { .. } => Err(AuditRefusal::SpeechActMismatchWithMode),
                 }
+                Ok(AuditGrade::Sufficient)
             }
-            UtteranceMode::Honest(evidence) => {
-                let top = dist
-                    .hypotheses
-                    .first()
-                    .ok_or(AuditRefusal::EmptyOrUnparseableUtterance)?;
-                let ParsedSpeechAct::Assert {
+            (UtteranceMode::NonAssertoric, ParsedSpeechAct::Pledge { object, place, .. }) => {
+                if let Some(LexicalEntity::ObjectKind(obj)) = object {
+                    if !Self::object_known(log_prefix, lexicon, obj) {
+                        return Err(AuditRefusal::OutsideEpistemicCone(obj));
+                    }
+                }
+                if let Some(LexicalEntity::PlaceKind(pl)) = place {
+                    if !memory.is_known_place(pl) {
+                        return Err(AuditRefusal::OutsideEpistemicCone(pl));
+                    }
+                }
+                Ok(AuditGrade::Sufficient)
+            }
+            (
+                UtteranceMode::NonAssertoric,
+                ParsedSpeechAct::Accept | ParsedSpeechAct::Refuse | ParsedSpeechAct::Evade,
+            ) => Ok(AuditGrade::Sufficient),
+            (
+                UtteranceMode::Honest(evidence),
+                ParsedSpeechAct::Assert {
                     proposition,
                     source_kind,
                     stance,
                     ..
-                } = &top.act
-                else {
-                    return Err(AuditRefusal::SpeechActMismatchWithMode);
-                };
-
+                },
+            ) => {
                 Self::check_referent_closure(log_prefix, memory, lexicon, proposition)?;
-                let grade = Self::verify_honest_assertion(
+                Self::verify_honest_assertion(
                     log_prefix,
                     memory,
                     lexicon,
@@ -287,44 +413,22 @@ impl EpistemicAuditor {
                     *source_kind,
                     *stance,
                     evidence,
-                )?;
-                Ok(AuthorizedUtterance {
-                    lattice,
-                    primary_act: Some(top.act.clone()),
-                    grade,
-                })
+                )
             }
-            UtteranceMode::Lie(lie_spec) => {
-                let top = dist
-                    .hypotheses
-                    .first()
-                    .ok_or(AuditRefusal::EmptyOrUnparseableUtterance)?;
-                let ParsedSpeechAct::Assert {
+            (
+                UtteranceMode::Lie(spec),
+                ParsedSpeechAct::Assert {
                     proposition,
                     source_kind,
                     ..
-                } = &top.act
-                else {
-                    return Err(AuditRefusal::SpeechActMismatchWithMode);
-                };
-
+                },
+            ) => {
                 Self::check_referent_closure(log_prefix, memory, lexicon, proposition)?;
-                Self::check_referent_closure(log_prefix, memory, lexicon, &lie_spec.base_claim)?;
-
-                let record = Self::verify_lie_edit(
-                    log_prefix,
-                    memory,
-                    lexicon,
-                    proposition,
-                    *source_kind,
-                    lie_spec,
-                )?;
-                Ok(AuthorizedUtterance {
-                    lattice,
-                    primary_act: Some(top.act.clone()),
-                    grade: AuditGrade::LoggedLie(record),
-                })
+                Self::check_referent_closure(log_prefix, memory, lexicon, &spec.base_claim)?;
+                Self::verify_lie_edit(log_prefix, memory, lexicon, proposition, *source_kind, spec)
+                    .map(AuditGrade::LoggedLie)
             }
+            _ => Err(AuditRefusal::SpeechActMismatchWithMode),
         }
     }
 
@@ -724,11 +828,21 @@ impl EpistemicAuditor {
             ));
         };
 
-        let dist = lexicon.parse_distribution(lattice, 6);
+        let dist = lexicon.parse_distribution(lattice, usize::MAX);
         let mut saw_matching_question = false;
         let mut matched_mass = 0.0f32;
-        let mut heard_named_source: Option<&'static str> = None;
-        let mut heard_direct_from_speaker = false;
+        let mut named_mass = 0.;
+        let identified_voice = if let EvidentialSource::NamedReport(n) = source_kind {
+            memory.candidate_prob(
+                MentionId {
+                    seq: *seq,
+                    cue_index: 0,
+                },
+                n,
+            ) >= TAU_MOL_VOICE_ID
+        } else {
+            false
+        };
 
         for h in &dist.hypotheses {
             match &h.act {
@@ -754,13 +868,15 @@ impl EpistemicAuditor {
                         && h_prop.polarity == prop.polarity
                         && h_prop.subject == prop.subject
                         && (prop.object.is_none() || h_prop.object == prop.object)
+                        && (prop.instrument.is_none() || h_prop.instrument==prop.instrument)
+                        && (prop.place.is_none() || h_prop.place==prop.place)
                         && aspect_ok
                     {
                         matched_mass += h.posterior;
-                        match h_src {
-                            EvidentialSource::Direct => heard_direct_from_speaker = true,
-                            EvidentialSource::NamedReport(sp) => heard_named_source = Some(*sp),
-                            EvidentialSource::AnonymousReport => {}
+                        if let EvidentialSource::NamedReport(want)=source_kind {
+                            if *h_src==EvidentialSource::NamedReport(want) || (*h_src==EvidentialSource::Direct && identified_voice) {
+                                named_mass+=h.posterior;
+                            }
                         }
                     }
                 }
@@ -780,16 +896,7 @@ impl EpistemicAuditor {
         }
 
         if let EvidentialSource::NamedReport(claimed_speaker) = source_kind {
-            let speaker_prob = memory.candidate_prob(
-                MentionId {
-                    seq: *seq,
-                    cue_index: 0,
-                },
-                claimed_speaker,
-            );
-            let direct_speaker_ok = heard_direct_from_speaker && speaker_prob >= TAU_MOL_VOICE_ID;
-            let chain_named_ok = heard_named_source == Some(claimed_speaker);
-            if !direct_speaker_ok && !chain_named_ok {
+            if named_mass < TAU_HEAR {
                 return Err(AuditRefusal::UnresolvedSourceForMol(claimed_speaker));
             }
         }
@@ -969,20 +1076,8 @@ impl EpistemicAuditor {
             return Err(AuditRefusal::RecitePhoneticInventionExceedsDriftBound);
         }
 
-        let src_dist = lexicon.parse_distribution(&ref_lattice, 6);
-        for h in emitted_hyps {
-            if h.posterior >= TAU_HEAR {
-                if let ParsedSpeechAct::Assert { proposition, .. } = &h.act {
-                    let already_in_source = src_dist.hypotheses.iter().any(|sh| {
-                        sh.posterior >= 0.15
-                            && matches!(&sh.act, ParsedSpeechAct::Assert { proposition: sp, .. } if sp == proposition)
-                    });
-                    if !already_in_source {
-                        return Err(AuditRefusal::UnauthorizedClaimSmuggledInVerse);
-                    }
-                }
-            }
-        }
+        let src_dist = lexicon.parse_distribution(&ref_lattice, usize::MAX);
+        check_recited_claims(emitted_hyps, &src_dist.hypotheses)?;
 
         Ok(AuthorizedUtterance {
             lattice: emitted_lattice,
@@ -1168,14 +1263,18 @@ impl EpistemicAuditor {
         log_prefix.iter().any(|p| p.place_cue.archetype == want)
     }
 
-    fn person_mentioned_in_log(log_prefix: &[InhabitantPercept], lexicon: &RussianLexicon, want: &str) -> bool {
+    fn person_mentioned_in_log(
+        log_prefix: &[InhabitantPercept],
+        lexicon: &RussianLexicon,
+        want: &str,
+    ) -> bool {
         log_prefix.iter().any(|p| match &p.observation {
             PerceptObservation::Visual { actors, .. } => {
                 actors.iter().any(|a| a.recognized_name == Some(want))
             }
             PerceptObservation::Speech { lattice, .. } => {
 
-                lexicon.parse_distribution(lattice, 6).hypotheses.iter().filter(|h| {
+                lexicon.parse_distribution(lattice, usize::MAX).hypotheses.iter().filter(|h| {
                     match &h.act {
                         ParsedSpeechAct::Assert { proposition: p, .. } | ParsedSpeechAct::Ask { focus: Some(p), .. } =>
                             [&p.subject, &p.object].iter().any(|e| matches!(e.as_ref(), Some(LexicalEntity::PersonName(n)) if *n == want)),
@@ -1290,6 +1389,135 @@ mod tests {
     };
 
     #[test]
+    fn citable_second_reading_of_vykhodil_requires_its_own_warrant() {
+        use crate::phoneme::{LatticeArc, LatticeNode, NodeId};
+        let lex = RussianLexicon::town_default();
+        let dialect = DialectProfile::MoscowStandard;
+        let mut nodes = vec![LatticeNode { frame_20ms: 0 }];
+        let mut arcs = Vec::new();
+        let mut last = Vec::new();
+        // Two whole pronunciations of one homograph. Keep their timings on
+        // separate branches through the final /l/, with one common endpoint.
+        let mut frames = 0;
+        for (surface, mass) in [("Лука́ выходи́л", 0.60_f32), ("Лука́ вы́ходил", 0.40)]
+        {
+            let l = synthesize_russian_lattice(
+                surface,
+                dialect,
+                IntonationContour::Ik1Declarative,
+                26.,
+            );
+            let path = l.viterbi_best_path().unwrap().1;
+            let mut src = NodeId(0);
+            for (i, a) in path.iter().enumerate() {
+                let dst = NodeId(nodes.len() as u16);
+                nodes.push(l.nodes[a.dst.0 as usize]);
+                let arc = LatticeArc {
+                    src,
+                    dst,
+                    log_prob: if i == 0 { mass.ln() } else { 0. },
+                    ..a.clone()
+                };
+                if i + 1 == path.len() {
+                    last.push(arcs.len());
+                }
+                arcs.push(arc);
+                src = dst;
+            }
+            frames = frames.max(l.total_frames);
+        }
+        let end = NodeId(nodes.len() as u16);
+        nodes.push(LatticeNode { frame_20ms: frames });
+        for i in last {
+            arcs[i].dst = end;
+        }
+        let mut order: Vec<_> = (0..nodes.len()).collect();
+        order.sort_by_key(|&i| nodes[i].frame_20ms);
+        let mut ids = vec![NodeId(0); order.len()];
+        for (j, &i) in order.iter().enumerate() {
+            ids[i] = NodeId(j as u16);
+        }
+        for a in &mut arcs {
+            a.src = ids[a.src.0 as usize];
+            a.dst = ids[a.dst.0 as usize];
+        }
+        let mut lattice = PhonemeLattice {
+            nodes: order.iter().map(|&i| nodes[i]).collect(),
+            arcs,
+            total_frames: frames,
+            snr_db: 26.,
+            retained_mass: 1.,
+            aligned_paths: false,
+        };
+        lattice.sort_arcs();
+        let readings = lex.parse_distribution(&lattice, usize::MAX).hypotheses;
+        let pred = |h: &crate::russian::LatticeParseHypothesis| match &h.act {
+            ParsedSpeechAct::Assert { proposition, .. } => Some(proposition.predicate),
+            _ => None,
+        };
+        assert_eq!(
+            pred(&readings[0]),
+            Some(ActionPredicate::Leave),
+            "{readings:?}"
+        );
+        assert!(
+            readings
+                .iter()
+                .any(|h| pred(h) == Some(ActionPredicate::Nurse) && h.posterior >= TAU_HEAR),
+            "{readings:?}"
+        );
+        let percept = InhabitantPercept {
+            seq: PerceptSeq(0),
+            day_part: None,
+            place_cue: PlaceCue {
+                archetype: "двор",
+                indoor: false,
+                light_level: 1.,
+            },
+            observation: PerceptObservation::Visual {
+                actors: vec![VisualActorCue::observe(
+                    "Лука",
+                    "армяк",
+                    "средний",
+                    1.,
+                    false,
+                )],
+                objects: vec![],
+                transition: VisualTransitionKind::AttemptedOrOngoing {
+                    predicate: ActionPredicate::Leave,
+                    target_kind: "двор",
+                },
+                actor_cue_index: Some(0),
+            },
+        };
+        let log = [percept];
+        let memory = PrivateMemory::from_percepts(&log, AcquaintancePrior::berezovka_defaults());
+        let proposal = ProposedUtterance {
+            act: SpeechActIntent::Assert {
+                proposition: ClaimProposition::episode(
+                    Some("Лука"),
+                    ActionPredicate::Leave,
+                    VerbalAspect::Imperfective,
+                    None,
+                    true,
+                ),
+                source: EvidentialSource::Direct,
+                stance: EpistemicStance::Vouch,
+            },
+            contour: IntonationContour::Ik1Declarative,
+            mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness { seq: PerceptSeq(0) }),
+        };
+        assert!(
+            EpistemicAuditor::license(&log, &memory, &lex, &readings[0].act, &proposal.mode)
+                .is_ok()
+        );
+        assert_eq!(
+            EpistemicAuditor::verify_realization(&log, &memory, &lex, dialect, &proposal, lattice),
+            Err(AuditRefusal::UnlicensedAmbiguousParse)
+        );
+    }
+
+    #[test]
     fn attempt_percept_licenses_imperfective_blocks_perfective_and_catches_attempt_denial() {
         let lex = RussianLexicon::town_default();
         let priors = AcquaintancePrior::berezovka_defaults();
@@ -1332,8 +1560,8 @@ mod tests {
             &mem,
             &lex,
             DialectProfile::NorthernOkanje,
-            &UtteranceProposal {
-                stress_marked_russian: "Ники́та открыва́л сунду́к".to_string(),
+            &ProposedUtterance {
+                act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                 contour: IntonationContour::Ik1Declarative,
                 mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness { seq: PerceptSeq(0) }),
             },
@@ -1346,8 +1574,8 @@ mod tests {
             &mem,
             &lex,
             DialectProfile::NorthernOkanje,
-            &UtteranceProposal {
-                stress_marked_russian: "Ники́та откры́л сунду́к".to_string(),
+            &ProposedUtterance {
+                act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                 contour: IntonationContour::Ik1Declarative,
                 mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness { seq: PerceptSeq(0) }),
             },
@@ -1366,8 +1594,8 @@ mod tests {
             &mem,
             &lex,
             DialectProfile::MoscowStandard,
-            &UtteranceProposal {
-                stress_marked_russian: "Ники́та не откры́л сунду́к".to_string(),
+            &ProposedUtterance {
+                act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), false), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                 contour: IntonationContour::Ik1Declarative,
                 mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness { seq: PerceptSeq(0) }),
             },
@@ -1380,8 +1608,8 @@ mod tests {
             &mem,
             &lex,
             DialectProfile::MoscowStandard,
-            &UtteranceProposal {
-                stress_marked_russian: "Ники́та не открыва́л сунду́к".to_string(),
+            &ProposedUtterance {
+                act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Никита"), ActionPredicate::Open, VerbalAspect::Imperfective, Some("сундук"), false), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                 contour: IntonationContour::Ik1Declarative,
                 mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness { seq: PerceptSeq(0) }),
             },
@@ -1467,8 +1695,8 @@ mod tests {
             &mem,
             &lex,
             DialectProfile::MoscowStandard,
-            &UtteranceProposal {
-                stress_marked_russian: "Со́фья мол Фёдор откры́л сунду́к".to_string(),
+            &ProposedUtterance {
+                act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true), source: EvidentialSource::NamedReport("Софья"), stance: EpistemicStance::Vouch },
                 contour: IntonationContour::Ik1Declarative,
                 mode: UtteranceMode::Honest(EvidenceTerm::Testified { seq: PerceptSeq(0) }),
             },
@@ -1484,8 +1712,8 @@ mod tests {
             &mem,
             &lex,
             DialectProfile::MoscowStandard,
-            &UtteranceProposal {
-                stress_marked_russian: "Пётр мол Фёдор снял печа́ть".to_string(),
+            &ProposedUtterance {
+                act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), ActionPredicate::BreakSeal, VerbalAspect::Perfective, Some("печать"), true), source: EvidentialSource::NamedReport("Пётр"), stance: EpistemicStance::Vouch },
                 contour: IntonationContour::Ik1Declarative,
                 mode: UtteranceMode::Honest(EvidenceTerm::Testified { seq: PerceptSeq(1) }),
             },
@@ -1501,12 +1729,79 @@ mod tests {
             &mem,
             &lex,
             DialectProfile::MoscowStandard,
-            &UtteranceProposal {
-                stress_marked_russian: "Фёдор снял печа́ть".to_string(),
+            &ProposedUtterance {
+                act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), ActionPredicate::BreakSeal, VerbalAspect::Perfective, Some("печать"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
                 contour: IntonationContour::Ik1Declarative,
                 mode: UtteranceMode::Honest(EvidenceTerm::Testified { seq: PerceptSeq(1) }),
             },
         );
         assert_eq!(escalated, Err(AuditRefusal::UnloggedHearsayEscalation));
     }
+}
+
+/// Answer from the listener's evidence after a single visitor utterance.
+pub fn reply_to(
+    log: &[InhabitantPercept],
+    memory: &PrivateMemory,
+    lex: &RussianLexicon,
+    dialect: DialectProfile,
+    heard: &crate::russian::ParseDistribution,
+) -> ProposedUtterance {
+    let nonassertoric = |act, contour| ProposedUtterance {
+        act,
+        contour,
+        mode: UtteranceMode::NonAssertoric,
+    };
+    let Some(h) = heard.hypotheses.first().filter(|h| h.posterior >= TAU_HEAR) else {
+        return nonassertoric(
+            SpeechActIntent::Ask {
+                kind: QuestionKind::Repeat,
+                focus: None,
+            },
+            IntonationContour::Ik2WhOrEmphasis,
+        );
+    };
+    if let ParsedSpeechAct::Ask {
+        kind,
+        focus: Some(focus),
+    } = &h.act
+    {
+        for p in log.iter().rev() {
+            let PerceptObservation::Visual {
+                actor_cue_index, ..
+            } = &p.observation
+            else {
+                continue;
+            };
+            let mut claim = focus.clone();
+            if *kind == QuestionKind::Who {
+                let Some(track) = actor_cue_index.and_then(|idx| {
+                    memory.tracks.get(&MentionId {
+                        seq: p.seq,
+                        cue_index: idx,
+                    })
+                }) else {
+                    continue;
+                };
+                let (name, prob) = track.best_candidate();
+                if name == crate::percept::UNKNOWN_CANDIDATE_NAME || prob < TAU_THIN_ID {
+                    continue;
+                }
+                claim.subject = Some(LexicalEntity::PersonName(name));
+            }
+            let proposal = ProposedUtterance {
+                act: SpeechActIntent::Assert {
+                    proposition: claim,
+                    source: EvidentialSource::Direct,
+                    stance: EpistemicStance::Vouch,
+                },
+                contour: IntonationContour::Ik1Declarative,
+                mode: UtteranceMode::Honest(EvidenceTerm::Eyewitness { seq: p.seq }),
+            };
+            if EpistemicAuditor::verify_utterance(log, memory, lex, dialect, &proposal).is_ok() {
+                return proposal;
+            }
+        }
+    }
+    nonassertoric(SpeechActIntent::Evade, IntonationContour::Ik1Declarative)
 }

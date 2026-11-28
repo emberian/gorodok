@@ -725,6 +725,8 @@ pub struct PhonemeLattice {
     /// Unconditional probability mass in `(0.0, 1.0]` retained after beam pruning and channel
     /// masking; its complement `1.0 - retained_mass` prevents low-SNR survivors from inflating to `1.0`.
     pub retained_mass: f32,
+    /// Each start arc selects one complete timed CTC reading with private continuation nodes.
+    pub aligned_paths: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -745,7 +747,10 @@ impl PhonemeLattice {
         if self.nodes.len() < 2 {
             return Err(LatticeError::TooFewNodes);
         }
-        if !self.retained_mass.is_finite() || self.retained_mass <= 0.0 || self.retained_mass > 1.0001 {
+        if !self.retained_mass.is_finite()
+            || self.retained_mass < 0.0
+            || self.retained_mass > 1.0001
+        {
             return Err(LatticeError::InvalidRetainedMass);
         }
         for w in self.nodes.windows(2) {
@@ -808,6 +813,7 @@ impl PhonemeLattice {
         h.u16(self.total_frames);
         h.f32_canon(self.snr_db);
         h.f32_canon(self.retained_mass);
+        h.u8(self.aligned_paths as u8);
     }
 
     /// Locally normalizes outgoing arc log-probabilities at every non-terminal node so
@@ -1043,7 +1049,7 @@ impl PhonemeLattice {
             }
         }
         let total_mass = *self.forward_scores().last().unwrap_or(&0.0);
-        dp[n - 1][m] - total_mass + self.retained_mass.clamp(1e-4, 1.0).ln()
+        dp[n - 1][m] - total_mass + self.retained_mass.ln()
     }
 
     /// Constructs a pruned `PhonemeLattice` from a 50 Hz CTC log-posterior matrix (`frames × vocab`,
@@ -1058,228 +1064,8 @@ impl PhonemeLattice {
         beam_nats: f32,
         snr_db: f32,
     ) -> Self {
-        let stride = vocab.len() + 1;
-        assert_eq!(log_probs.len(), frames * stride);
-
-        #[derive(Clone, Debug)]
-        struct Span {
-            start: usize,
-            end: usize,
-        }
-        let mut spans: Vec<Span> = Vec::new();
-        let mut t = 0usize;
-        while t < frames {
-            let row = &log_probs[t * stride..(t + 1) * stride];
-            let blank_lp = row[0];
-            // Sum all non-blank mass at frame `t` via LSE so distributed phone mass (> blank) isn't mistaken for silence.
-            let mut nonblank_lse = f32::NEG_INFINITY;
-            let mut best_k = 0usize;
-            let mut best_lp = f32::NEG_INFINITY;
-            for k in 1..stride {
-                nonblank_lse = log_sum_exp(nonblank_lse, row[k]);
-                if row[k] > best_lp {
-                    best_lp = row[k];
-                    best_k = k;
-                }
-            }
-            if best_k == 0 || blank_lp > nonblank_lse + 0.90 {
-                let sil_start = t;
-                while t < frames {
-                    let r = &log_probs[t * stride..(t + 1) * stride];
-                    let b = r[0];
-                    let nb = (1..stride).fold(f32::NEG_INFINITY, |acc, k| log_sum_exp(acc, r[k]));
-                    if b > nb + 0.90 {
-                        t += 1;
-                    } else {
-                        break;
-                    }
-                }
-                if !spans.is_empty() && t < frames && (t - sil_start) >= 6 {
-                    spans.push(Span {
-                        start: sil_start,
-                        end: t,
-                    });
-                }
-                continue;
-            }
-            let seg_start = t;
-            t += 1;
-            while t < frames {
-                let r = &log_probs[t * stride..(t + 1) * stride];
-                let mut nb_lse = f32::NEG_INFINITY;
-                let mut k2 = 0usize;
-                let mut b2 = f32::NEG_INFINITY;
-                for k in 1..stride {
-                    nb_lse = log_sum_exp(nb_lse, r[k]);
-                    if r[k] > b2 {
-                        b2 = r[k];
-                        k2 = k;
-                    }
-                }
-                if k2 == best_k && r[0] <= nb_lse + 0.90 {
-                    t += 1;
-                } else {
-                    break;
-                }
-            }
-            spans.push(Span {
-                start: seg_start,
-                end: t,
-            });
-        }
-
-        if spans.is_empty() {
-            return Self {
-                nodes: vec![
-                    LatticeNode { frame_20ms: 0 },
-                    LatticeNode {
-                        frame_20ms: frames.max(1) as u16,
-                    },
-                ],
-                arcs: vec![LatticeArc {
-                    src: NodeId(0),
-                    dst: NodeId(1),
-                    phone: Phone::Noise,
-                    log_prob: 0.0,
-                    prosody: ArcProsody::neutral_consonant((frames.max(1) * 20) as u16, false),
-                }],
-                total_frames: frames.max(1) as u16,
-                snr_db,
-                retained_mass: 0.05,
-            };
-        }
-
-        let mut nodes = Vec::with_capacity(spans.len() + 1);
-        nodes.push(LatticeNode {
-            frame_20ms: spans[0].start as u16,
-        });
-        for sp in &spans {
-            nodes.push(LatticeNode {
-                frame_20ms: sp.end as u16,
-            });
-        }
-
-        let mut arcs = Vec::new();
-        let mut retained_log_sum = 0.0f32;
-        let mut span_count = 0usize;
-
-        for (i, sp) in spans.iter().enumerate() {
-            let src = NodeId(i as u16);
-            let dst = NodeId((i + 1) as u16);
-            let len_frames = (sp.end - sp.start).max(1);
-            let dur_ms = (len_frames * 20) as u16;
-
-            let (energy_db, pitch_st, pitch_slope_st) = if let Some(ac) = frame_acoustics {
-                let slice = &ac[sp.start.min(ac.len())..sp.end.min(ac.len())];
-                let e = slice.iter().map(|x| x.0).fold(-60.0f32, f32::max);
-                let mut voiced: Vec<f32> = slice.iter().filter_map(|x| x.1).collect();
-                let slope = if voiced.len() >= 2 {
-                    voiced[voiced.len() - 1] - voiced[0]
-                } else {
-                    0.0
-                };
-                voiced.sort_by(|a, b| a.total_cmp(b));
-                let med = if voiced.is_empty() {
-                    None
-                } else {
-                    Some(voiced[voiced.len() / 2])
-                };
-                (e, med, slope)
-            } else {
-                (-20.0, Some(0.0), 0.0)
-            };
-
-            let avg_blank: f32 = (sp.start..sp.end)
-                .map(|f| log_probs[f * stride])
-                .sum::<f32>()
-                / (len_frames as f32);
-
-            // Exact CTC run log-mass for emitting phone `k` at least once inside `[sp.start .. sp.end)`:
-            // sum over non-empty subsets of frames choosing `k` vs `blank` = prod(p_k + p_blank) - prod(p_blank).
-            let mut phone_scores: Vec<(Phone, f32)> = (1..stride)
-                .map(|k| {
-                    let mut log_kb_prod = 0.0f32;
-                    let mut log_b_prod = 0.0f32;
-                    for f in sp.start..sp.end {
-                        let lk = log_probs[f * stride + k];
-                        let lb = log_probs[f * stride];
-                        log_kb_prod += log_sum_exp(lk, lb);
-                        log_b_prod += lb;
-                    }
-                    let diff = if log_kb_prod > log_b_prod + 1e-5 {
-                        log_kb_prod + (1.0 - (log_b_prod - log_kb_prod).exp()).max(1e-6).ln()
-                    } else {
-                        (sp.start..sp.end).map(|f| log_probs[f * stride + k]).sum::<f32>()
-                    };
-                    (vocab[k - 1], diff)
-                })
-                .collect();
-            phone_scores.sort_by(|a, b| b.1.total_cmp(&a.1));
-            let top_lp = phone_scores[0].1;
-
-            if avg_blank > (top_lp / (len_frames as f32)) + 1.15 && len_frames >= 6 {
-                let brk = if len_frames >= 14 {
-                    Phone::PhraseBreak
-                } else {
-                    Phone::WordBreak
-                };
-                arcs.push(LatticeArc {
-                    src,
-                    dst,
-                    phone: brk,
-                    log_prob: 0.0,
-                    prosody: ArcProsody {
-                        duration_ms: dur_ms,
-                        energy_db: -55.0,
-                        pitch_st: None,
-                        pitch_slope_st: 0.0,
-                    },
-                });
-                continue;
-            }
-
-            let full_z = phone_scores
-                .iter()
-                .fold(f32::NEG_INFINITY, |acc, &(_, s)| log_sum_exp(acc, s));
-            let mut keep_z = f32::NEG_INFINITY;
-            for &(ph, lp) in phone_scores.iter().take(6) {
-                if top_lp - lp <= beam_nats * (len_frames as f32).max(1.0) {
-                    keep_z = log_sum_exp(keep_z, lp);
-                    arcs.push(LatticeArc {
-                        src,
-                        dst,
-                        phone: ph,
-                        log_prob: lp - top_lp,
-                        prosody: ArcProsody {
-                            duration_ms: dur_ms,
-                            energy_db,
-                            pitch_st: if ph.is_voiced() { pitch_st } else { None },
-                            pitch_slope_st: if ph.is_vowel() { pitch_slope_st } else { 0.0 },
-                        },
-                    });
-                }
-            }
-            if full_z > f32::NEG_INFINITY && keep_z > f32::NEG_INFINITY {
-                retained_log_sum += (keep_z - full_z).min(0.0);
-                span_count += 1;
-            }
-        }
-
-        let avg_retained = if span_count > 0 {
-            (retained_log_sum / (span_count as f32)).exp().clamp(0.05, 1.0)
-        } else {
-            1.0
-        };
-
-        let mut lat = Self {
-            nodes,
-            arcs,
-            total_frames: frames as u16,
-            snr_db,
-            retained_mass: avg_retained,
-        };
-        lat.normalize_locally();
-        lat
+        assert_eq!(log_probs.len(), frames * (vocab.len() + 1));
+        crate::audio::phone_ctc(log_probs, vocab, frame_acoustics, beam_nats, snr_db)
     }
 
     /// Transmits this lattice across a physical `BandAttenuation` channel by:
@@ -1346,6 +1132,7 @@ impl PhonemeLattice {
                 total_frames: coarse_frames,
                 snr_db: new_snr,
                 retained_mass: 0.02,
+            aligned_paths: false,
             };
         }
 
@@ -1513,6 +1300,7 @@ impl PhonemeLattice {
             total_frames: self.total_frames,
             snr_db: new_snr,
             retained_mass: retained,
+            aligned_paths: false,
         };
         lat.normalize_locally();
         if let Some(transducer) = ear_shift {
@@ -1548,9 +1336,38 @@ impl PhonemeLattice {
         self.transmit_sampled(band, 0x676f_726f_646f_6b01, ear_shift)
     }
 
+    pub(crate) fn path_lattice(&self, path: &[LatticeArc]) -> Self {
+        let mut nodes = vec![self.nodes[0]];
+        let mut arcs = Vec::with_capacity(path.len());
+        for (i, arc) in path.iter().enumerate() {
+            nodes.push(self.nodes[arc.dst.0 as usize]);
+            arcs.push(LatticeArc {
+                src: NodeId(i as u16),
+                dst: NodeId(i as u16 + 1),
+                log_prob: 0.,
+                ..arc.clone()
+            });
+        }
+        Self {
+            nodes,
+            arcs,
+            total_frames: self.total_frames,
+            snr_db: self.snr_db,
+            retained_mass: 1.,
+            aligned_paths: false,
+        }
+    }
+
     /// Scans syllable nuclei and prosodic contour directly off the phoneme lattice without
     /// converting to text, preserving Russian stress prominence, clausulae, and poetic metre.
     pub fn scan_metre(&self) -> MetreProfile {
+        if self.aligned_paths {
+            // A descriptive scan of the most probable complete timed reading.
+            // Every other path receives its own scan during lexical inference.
+            if let Some((_, path)) = self.viterbi_best_path() {
+                return self.path_lattice(&path).scan_metre();
+            }
+        }
         let posteriors = self.arc_posteriors();
         let mut span_vowels: BTreeMap<(u16, u16), Vec<(&LatticeArc, f32)>> = BTreeMap::new();
         for (arc, &post) in self.arcs.iter().zip(posteriors.iter()) {
@@ -2099,6 +1916,7 @@ impl SoundChangeTransducer {
             total_frames: lattice.total_frames,
             snr_db: lattice.snr_db,
             retained_mass: lattice.retained_mass,
+            aligned_paths: false,
         };
         out.normalize_locally();
         out
@@ -2176,6 +1994,7 @@ mod tests {
             total_frames: 13,
             snr_db: 22.0,
             retained_mass: 1.0,
+            aligned_paths: false,
         };
         soft_lat.normalize_locally();
 
