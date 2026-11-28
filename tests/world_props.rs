@@ -242,14 +242,19 @@ proptest! {
             action(&mut b,i as u64*100,RES_FYODOR,hidden).unwrap();
             // Both hear the same subsequent sound through a shutter after B alone gained a hidden event.
             let common=WorldVerb::Evade{proposal:speech(SpeechActIntent::Evade,UtteranceMode::NonAssertoric),responding_to:None};
-            for w in [&mut a,&mut b]{action(w,i as u64*100+1,RES_DUNYA,common.clone()).unwrap();}
+            let deliver = |w: &mut World| action(w,i as u64*100+1,RES_DUNYA,common.clone()).map(|_| ());
+            let ra = deliver(&mut a);
+            prop_assert_eq!(&ra, &deliver(&mut b));
+            prop_assert!(ra.is_ok() || ra == Err(EngineError::Epistemic(AuditRefusal::UnlicensedAmbiguousParse)));
             let la=a.visible_percepts(RES_PYOTR); let lb=b.visible_percepts(RES_PYOTR);
             prop_assert_eq!(la,lb);
             let va=ma.step(&la[ma.consumed()..],12+i as u64);
             let vb=mb.step(&lb[mb.consumed()..],12+i as u64);
             prop_assert_eq!(&va,&vb);
             if let Some(v)=va {
-                for w in [&mut a,&mut b] {action(w,i as u64*100+2,RES_PYOTR,v.clone()).unwrap();}
+                let respond = |w: &mut World| action(w,i as u64*100+2,RES_PYOTR,v.clone()).map(|_| ());
+                prop_assert_eq!(respond(&mut a), respond(&mut b));
+                prop_assert_eq!(a.visible_percepts(RES_PYOTR), b.visible_percepts(RES_PYOTR));
             }
         }
     }

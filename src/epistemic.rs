@@ -462,11 +462,15 @@ impl EpistemicAuditor {
                 return Err(AuditRefusal::PerceptOutOfBounds(*prior_seq));
             }
             let new_seq = match new_evidence.as_ref() {
-                EvidenceTerm::Deduced(proof) => check_deduced_claim(log_prefix, &memory.endowment, proof, prop)
-                    .ok().and_then(|j| j.latest),
+                EvidenceTerm::Deduced(proof) => {
+                    check_deduced_claim(log_prefix, &memory.endowment, proof, prop)
+                        .ok()
+                        .and_then(|j| j.latest)
+                }
                 EvidenceTerm::Eyewitness { seq } | EvidenceTerm::Testified { seq } => Some(*seq),
                 _ => None,
-            }.ok_or(AuditRefusal::MirativeWithoutPriorContradiction)?;
+            }
+            .ok_or(AuditRefusal::MirativeWithoutPriorContradiction)?;
             if new_seq.0 <= prior_seq.0 {
                 return Err(AuditRefusal::MirativeWithoutPriorContradiction);
             }
@@ -526,14 +530,9 @@ impl EpistemicAuditor {
             (
                 EvidentialSource::NamedReport(_) | EvidentialSource::AnonymousReport,
                 EvidenceTerm::Testified { .. },
-            ) => Self::verify_testimony_backing(
-                log_prefix,
-                memory,
-                lexicon,
-                prop,
-                source_kind,
-                evidence,
-            ),
+            ) => {
+                Self::verify_testimony_backing(log_prefix, memory, lexicon, prop, source_kind, evidence)
+            }
             _ => Err(AuditRefusal::SpeechActMismatchWithMode),
         }
     }
@@ -691,7 +690,10 @@ impl EpistemicAuditor {
     }
 
     fn verify_deduction(
-        log: &[InhabitantPercept], memory: &PrivateMemory, prop: &ClaimProposition, proof: &ProofTerm,
+        log: &[InhabitantPercept],
+        memory: &PrivateMemory,
+        prop: &ClaimProposition,
+        proof: &ProofTerm,
     ) -> Result<AuditGrade, AuditRefusal> {
         check_deduced_claim(log, &memory.endowment, proof, prop)
             .map(|_| AuditGrade::Sufficient)
@@ -995,10 +997,20 @@ impl EpistemicAuditor {
         }
     }
 
-    fn has_dubious_surface_seal(percept: &InhabitantPercept, memory: &PrivateMemory, prop: &ClaimProposition) -> bool {
-        let Some(LexicalEntity::ObjectKind(kind)) = prop.object else { return false };
-        if prop.predicate != ActionPredicate::SealIntact || !prop.polarity || prop.subject.is_some()
-            || prop.place.is_some() || prop.instrument.is_some() {
+    fn has_dubious_surface_seal(
+        percept: &InhabitantPercept,
+        memory: &PrivateMemory,
+        prop: &ClaimProposition,
+    ) -> bool {
+        let Some(LexicalEntity::ObjectKind(kind)) = prop.object else {
+            return false;
+        };
+        if prop.predicate != ActionPredicate::SealIntact
+            || !prop.polarity
+            || prop.subject.is_some()
+            || prop.place.is_some()
+            || prop.instrument.is_some()
+        {
             return false;
         }
         let PerceptObservation::Visual { objects, .. } = &percept.observation else {
@@ -1008,9 +1020,12 @@ impl EpistemicAuditor {
             let intact = matches!(o.seal, Some(ObservedSealCue::IntactWax { .. }));
             let nicked = o.cord_nicked == Some(true);
             let mark_mismatch = match (o.seal, memory.known_official_seal_mark()) {
-                (Some(ObservedSealCue::IntactWax { resolved_mark: Some(m) }), Some(official)) => {
-                    m != official
-                }
+                (
+                    Some(ObservedSealCue::IntactWax {
+                        resolved_mark: Some(m),
+                    }),
+                    Some(official),
+                ) => m != official,
                 _ => false,
             };
             o.apparent_kind == kind && o.mouth_open.is_some() && intact && (nicked || mark_mismatch)
@@ -1029,7 +1044,7 @@ impl EpistemicAuditor {
                 ..
             } => {
                 objects.iter().any(|o| {
-                    o.apparent_kind == want || (want == "печать" && o.seal.is_some())
+                    o.apparent_kind == want || (want == "печать" && (o.seal.is_some() || o.broken_remnant_mark.is_some()))
                 }) || matches!(
                     transition,
                     VisualTransitionKind::CompletedAction {
@@ -1202,16 +1217,36 @@ mod tests {
     use crate::calculus::{CueSelector, FacetAtom, RoomSurvey};
 
     fn facet(kind: &'static str) -> ObjectFacetCue {
-        ObjectFacetCue { apparent_kind: kind, mouth_open: None, seal: None, cord_nicked: None, broken_remnant_mark: None, inscription_text: None }
+        ObjectFacetCue {
+            apparent_kind: kind,
+            mouth_open: None,
+            seal: None,
+            cord_nicked: None,
+            broken_remnant_mark: None,
+            inscription_text: None,
+        }
     }
 
     fn scene(seq: u32, objects: Vec<ObjectFacetCue>) -> InhabitantPercept {
         InhabitantPercept {
-            seq: PerceptSeq(seq), day_part: Some(DayPart::Morning),
-            place_cue: PlaceCue { archetype: "контора", indoor: true, light_level: 0.9 },
+            seq: PerceptSeq(seq),
+            day_part: Some(DayPart::Morning),
+            place_cue: PlaceCue {
+                archetype: "контора",
+                indoor: true,
+                light_level: 0.9,
+            },
             observation: PerceptObservation::Visual {
-                actors: vec![VisualActorCue::observe("Фёдор", "тулуп", "высокий", 0.99, false)],
-                objects, transition: VisualTransitionKind::StaticPresence, actor_cue_index: None,
+                actors: vec![VisualActorCue::observe(
+                    "Фёдор",
+                    "тулуп",
+                    "высокий",
+                    0.99,
+                    false,
+                )],
+                objects,
+                transition: VisualTransitionKind::StaticPresence,
+                actor_cue_index: None,
             },
         }
     }
@@ -1219,54 +1254,151 @@ mod tests {
     #[test]
     fn naming_an_unseen_opener_requires_every_portal_over_the_entire_window() {
         use ProofTerm::*;
-        let log: Vec<_> = (0..3).map(|i| scene(i, vec![
-            ObjectFacetCue { mouth_open: Some(i == 2), ..facet("сундук") },
-            ObjectFacetCue { inscription_text: Some("7/4"), ..facet("door register") },
-            ObjectFacetCue { inscription_text: Some("3/1"), ..facet("shutter register") },
-        ])).collect();
+        let log: Vec<_> = (0..3)
+            .map(|i| {
+                scene(
+                    i,
+                    vec![
+                        ObjectFacetCue {
+                            mouth_open: Some(i == 2),
+                            ..facet("сундук")
+                        },
+                        ObjectFacetCue {
+                            inscription_text: Some("7/4"),
+                            ..facet("door register")
+                        },
+                        ObjectFacetCue {
+                            inscription_text: Some("3/1"),
+                            ..facet("shutter register")
+                        },
+                    ],
+                )
+            })
+            .collect();
         let mut memory = PrivateMemory::from_percepts(&log, AcquaintancePrior::berezovka_defaults());
-        memory.endowment.rooms.insert("контора", RoomSurvey {
-            landmark: "сундук", fixtures: ["сундук"].into(),
-            portals: [("door","door register"), ("shutter","shutter register")].into(),
-            ..Default::default()
-        });
+        memory.endowment.rooms.insert(
+            "контора",
+            RoomSurvey {
+                landmark: "сундук",
+                fixtures: ["сундук"].into(),
+                portals: [("door", "door register"), ("shutter", "shutter register")].into(),
+                ..Default::default()
+            },
+        );
         let leaf = |i, c| Box::new(PerceptLeaf(PerceptSeq(i), c));
-        let watch = |portal, end| CounterDelta { before: leaf(0, CueSelector::Counter(portal)), after: leaf(end, CueSelector::Counter(portal)) };
+        let watch = |portal, end| CounterDelta {
+            before: leaf(0, CueSelector::Counter(portal)),
+            after: leaf(end, CueSelector::Counter(portal)),
+        };
         let lex = RussianLexicon::town_default();
-        let verify = |watches| EpistemicAuditor::verify_utterance(&log, &memory, &lex, DialectProfile::MoscowStandard, &ProposedUtterance {
-            act: SpeechActIntent::Assert { proposition: ClaimProposition::episode(Some("Фёдор"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true), source: EvidentialSource::Direct, stance: EpistemicStance::Vouch },
-            contour: IntonationContour::Ik1Declarative,
-            mode: UtteranceMode::Honest(EvidenceTerm::Deduced(SoundRoomExclusion {
-                exists: Box::new(EndpointStateChange {
-                    closed_proof: leaf(0, CueSelector::Facet("сундук", FacetAtom::MouthOpen(false))),
-                    open_proof: leaf(2, CueSelector::Facet("сундук", FacetAtom::MouthOpen(true))),
-                }), occupants: leaf(0, CueSelector::Occupants), localized_event: None,
-                suspect: "Фёдор", watches, eliminations: vec![],
-            })),
-        });
-        for insufficient in [vec![], vec![watch("door", 2)], vec![watch("door", 2), watch("shutter", 1)]] {
-            assert!(matches!(verify(insufficient), Err(AuditRefusal::InvalidDeduction(_))));
+        let verify = |watches| {
+            EpistemicAuditor::verify_utterance(
+                &log,
+                &memory,
+                &lex,
+                DialectProfile::MoscowStandard,
+                &ProposedUtterance {
+                    act: SpeechActIntent::Assert {
+                        proposition: ClaimProposition::episode(
+                            Some("Фёдор"),
+                            ActionPredicate::Open,
+                            VerbalAspect::Perfective,
+                            Some("сундук"),
+                            true,
+                        ),
+                        source: EvidentialSource::Direct,
+                        stance: EpistemicStance::Vouch,
+                    },
+                    contour: IntonationContour::Ik1Declarative,
+                    mode: UtteranceMode::Honest(EvidenceTerm::Deduced(SoundRoomExclusion {
+                        exists: Box::new(EndpointStateChange {
+                            closed_proof: leaf(
+                                0,
+                                CueSelector::Facet("сундук", FacetAtom::MouthOpen(false)),
+                            ),
+                            open_proof: leaf(
+                                2,
+                                CueSelector::Facet("сундук", FacetAtom::MouthOpen(true)),
+                            ),
+                        }),
+                        occupants: leaf(0, CueSelector::Occupants),
+                        localized_event: None,
+                        suspect: "Фёдор",
+                        watches,
+                        eliminations: vec![],
+                    })),
+                },
+            )
+        };
+        for insufficient in [
+            vec![],
+            vec![watch("door", 2)],
+            vec![watch("door", 2), watch("shutter", 1)],
+        ] {
+            assert!(matches!(
+                verify(insufficient),
+                Err(AuditRefusal::InvalidDeduction(_))
+            ));
         }
-        assert_eq!(verify(vec![watch("door", 2), watch("shutter", 2)]).unwrap().grade, AuditGrade::Sufficient);
+        assert_eq!(
+            verify(vec![watch("door", 2), watch("shutter", 2)])
+                .unwrap()
+                .grade,
+            AuditGrade::Sufficient
+        );
     }
 
     #[test]
     fn hearsay_mass_cannot_supply_unheard_place_or_instrument() {
         let mut p = scene(0, vec![]);
         let lex = RussianLexicon::town_default();
-        let claim = ClaimProposition::episode(Some("Фёдор"), ActionPredicate::Open, VerbalAspect::Perfective, Some("сундук"), true);
-        let rate = |log: &[InhabitantPercept], q: &ClaimProposition| EpistemicAuditor::verify_testimony_backing(
-            log, &PrivateMemory::new(vec![]), &lex, q, EvidentialSource::AnonymousReport, &EvidenceTerm::Testified { seq: PerceptSeq(0) });
+        let claim = ClaimProposition::episode(
+            Some("Фёдор"),
+            ActionPredicate::Open,
+            VerbalAspect::Perfective,
+            Some("сундук"),
+            true,
+        );
+        let rate = |log: &[InhabitantPercept], q: &ClaimProposition| {
+            EpistemicAuditor::verify_testimony_backing(
+                log,
+                &PrivateMemory::new(vec![]),
+                &lex,
+                q,
+                EvidentialSource::AnonymousReport,
+                &EvidenceTerm::Testified { seq: PerceptSeq(0) },
+            )
+        };
         let ear = |words| PerceptObservation::Speech {
-            voice: VoiceCue { register: PitchRegister::LowBass, spectral_brightness: 100, direction: RelativeDirection::SameRoom, snr_db: 26. },
-            co_visible_actor: None, lattice: synthesize_russian_lattice(words, DialectProfile::MoscowStandard, IntonationContour::Ik1Declarative, 26.),
+            voice: VoiceCue {
+                register: PitchRegister::LowBass,
+                spectral_brightness: 100,
+                direction: RelativeDirection::SameRoom,
+                snr_db: 26.,
+            },
+            co_visible_actor: None,
+            lattice: synthesize_russian_lattice(
+                words,
+                DialectProfile::MoscowStandard,
+                IntonationContour::Ik1Declarative,
+                26.,
+            ),
         };
         p.observation = ear("Фёдор откры́л сунду́к");
         assert!(rate(std::slice::from_ref(&p), &claim).is_ok());
-        let placed = ClaimProposition { place: Some(LexicalEntity::PlaceKind("лавка")), ..claim.clone() };
-        let tooled = ClaimProposition { instrument: Some(LexicalEntity::ObjectKind("ключ")), ..claim };
+        let placed = ClaimProposition {
+            place: Some(LexicalEntity::PlaceKind("лавка")),
+            ..claim.clone()
+        };
+        let tooled = ClaimProposition {
+            instrument: Some(LexicalEntity::ObjectKind("ключ")),
+            ..claim
+        };
         for q in [&placed, &tooled] {
-            assert!(matches!(rate(std::slice::from_ref(&p), q), Err(AuditRefusal::InsufficientTestimonyMass { .. })));
+            assert!(matches!(
+                rate(std::slice::from_ref(&p), q),
+                Err(AuditRefusal::InsufficientTestimonyMass { .. })
+            ));
         }
         p.observation = ear("Фёдор откры́л сунду́к ключо́м");
         assert!(rate(&[p], &tooled).is_ok());
@@ -1274,14 +1406,33 @@ mod tests {
 
     #[test]
     fn a_dubious_seal_only_qualifies_that_objects_sealed_appearance() {
-        let log = [scene(0, vec![ObjectFacetCue {
-            mouth_open: Some(false), seal: Some(ObservedSealCue::IntactWax { resolved_mark: None }), cord_nicked: Some(true), ..facet("сума")
-        }, facet("сундук")])];
+        let log = [scene(
+            0,
+            vec![
+                ObjectFacetCue {
+                    mouth_open: Some(false),
+                    seal: Some(ObservedSealCue::IntactWax {
+                        resolved_mark: None,
+                    }),
+                    cord_nicked: Some(true),
+                    ..facet("сума")
+                },
+                facet("сундук"),
+            ],
+        )];
         let lex = RussianLexicon::town_default();
         let mem = PrivateMemory::new(vec![]);
-        let check = |pred, object| EpistemicAuditor::verify_honest_assertion(&log, &mem, &lex,
-            &ClaimProposition::episode(None, pred, VerbalAspect::Perfective, Some(object), true),
-            EvidentialSource::Direct, EpistemicStance::Dubitative, &EvidenceTerm::DubiousSurfaceFacet { seq: PerceptSeq(0) });
+        let check = |pred, object| {
+            EpistemicAuditor::verify_honest_assertion(
+                &log,
+                &mem,
+                &lex,
+                &ClaimProposition::episode(None, pred, VerbalAspect::Perfective, Some(object), true),
+                EvidentialSource::Direct,
+                EpistemicStance::Dubitative,
+                &EvidenceTerm::DubiousSurfaceFacet { seq: PerceptSeq(0) },
+            )
+        };
         assert!(check(ActionPredicate::SealIntact, "сума").is_ok());
         assert!(check(ActionPredicate::SealIntact, "сундук").is_err());
         assert!(check(ActionPredicate::Open, "сума").is_err());

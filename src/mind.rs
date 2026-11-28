@@ -61,6 +61,7 @@ pub enum CandidateIntent {
         reply_to: Option<PerceptSeq>,
     },
     Ask(QuestionGoal),
+    AnnounceDiscovery(ClaimProposition),
     Recite,
     OfferDelivery(Delivery),
     AcceptDelivery(Delivery),
@@ -82,6 +83,7 @@ pub struct ResidentView<'a> {
     pub log: &'a [InhabitantPercept],
     pub memory: &'a PrivateMemory,
     pub room: &'static str,
+    pub in_company: bool,
     pub neighbors: &'a BTreeSet<&'static str>,
     pub topics: &'a [ClaimProposition],
     pub questions: &'a [QuestionGoal],
@@ -108,6 +110,7 @@ pub struct ResidentMind<P = DutyPolicy> {
     log: Vec<InhabitantPercept>,
     memory: PrivateMemory,
     room: &'static str,
+    in_company: bool,
     neighbors: BTreeSet<&'static str>,
     topics: Vec<ClaimProposition>,
     questions: Vec<QuestionGoal>,
@@ -134,6 +137,7 @@ impl<P: CandidatePolicy> ResidentMind<P> {
             log: vec![],
             memory,
             room: "",
+            in_company: false,
             neighbors: BTreeSet::new(),
             topics: vec![],
             questions: vec![],
@@ -165,6 +169,7 @@ impl<P: CandidatePolicy> ResidentMind<P> {
     fn perceive(&mut self, p: &InhabitantPercept, heard: &mut Vec<Heard>) {
         if self.room != p.place_cue.archetype {
             self.room = p.place_cue.archetype;
+            self.in_company = false;
             self.neighbors.clear();
         }
         if let PerceptObservation::Speech {
@@ -197,6 +202,7 @@ impl<P: CandidatePolicy> ResidentMind<P> {
                 if self.log.is_empty()
                     || actors.iter().any(|a| a.recognized_name == Some(self.name))
                 {
+                    self.in_company = actors.iter().any(|a| a.recognized_name != Some(self.name));
                     self.neighbors = actors
                         .iter()
                         .filter_map(|a| a.recognized_name)
@@ -277,6 +283,7 @@ impl<P: CandidatePolicy> ResidentMind<P> {
                     return;
                 }
                 let in_room = voice.direction == RelativeDirection::SameRoom;
+                self.in_company |= in_room;
                 if let Some(n) = source.filter(|_| in_room) {
                     self.neighbors.insert(n);
                 }
@@ -356,6 +363,7 @@ impl<P: CandidatePolicy> ResidentMind<P> {
             log: &self.log,
             memory: &self.memory,
             room: self.room,
+            in_company: self.in_company,
             neighbors: &self.neighbors,
             topics: &self.topics,
             questions: &self.questions,
@@ -417,25 +425,38 @@ impl<P: CandidatePolicy> ResidentMind<P> {
 
     fn realize(&self, intent: CandidateIntent) -> Option<WorldVerb> {
         use CandidateIntent::*;
-        let speech = |act, contour, mode| ProposedUtterance {
-            act,
-            contour,
-            mode,
-        };
+        let speech = |act, contour, mode| ProposedUtterance { act, contour, mode };
+        let discovery = matches!(intent, AnnounceDiscovery(_));
         let proposal = match intent {
-            Tell { claim, .. } => {
+            Tell { claim, .. } | AnnounceDiscovery(claim) => {
                 let protected = self.memory.protect_self == Some(self.name)
-                    && claim.polarity && claim.subject == Some(LexicalEntity::PersonName(self.name))
+                    && claim.polarity
+                    && claim.subject == Some(LexicalEntity::PersonName(self.name))
                     && matches!(claim.object, Some(LexicalEntity::ObjectKind(k)) if interesting(claim.predicate, k));
-                if protected && self.trigger.is_none() { return None; }
+                if protected && self.trigger.is_none() {
+                    return None;
+                }
                 let choices =
                     strongest_admissible_weakening(&self.log, &self.memory, &self.lexicon, &claim);
-                let denials=choices.iter().filter(|a|protected && matches!(a,AdmissibleAlternative::Deliberate{spec,..} if spec.edit==LieEdit::FlipPolarity && spec.motive==LieMotive::SelfProtection));
-                for a in denials.chain(
-                    choices
-                        .iter()
-                        .filter(|a| !protected && !matches!(a, AdmissibleAlternative::Deliberate { .. })),
-                ) {
+                let denials = choices.iter().filter(|a| {
+                    protected
+                        && matches!(a,
+                    AdmissibleAlternative::Deliberate { spec, .. } if spec.edit == LieEdit::FlipPolarity
+                        && spec.motive == LieMotive::SelfProtection
+                        && spec.base_claim.aspect == VerbalAspect::Imperfective)
+                });
+                for a in denials.chain(choices.iter().filter(|a| {
+                    !protected
+                        && !matches!(a, AdmissibleAlternative::Deliberate { .. })
+                        && (!discovery
+                            || matches!(
+                                a,
+                                AdmissibleAlternative::Honest {
+                                    stance: EpistemicStance::Mirative,
+                                    ..
+                                }
+                            ))
+                })) {
                     let proposal = a.proposal();
                     let Ok(auth) = EpistemicAuditor::verify_utterance(
                         &self.log,
@@ -493,19 +514,20 @@ impl<P: CandidatePolicy> ResidentMind<P> {
                     responding_to: None,
                 });
             }
-            Ask(goal) => {
-                WorldVerb::Ask {
-                    proposal: speech(
-                        SpeechActIntent::Ask { kind: goal.kind, focus: (goal.kind != QuestionKind::HowKnow).then_some(goal.focus) },
-                        if goal.kind == QuestionKind::PolarYesNo {
-                            Ik3PolarQuestion
-                        } else {
-                            Ik2WhOrEmphasis
-                        },
-                        UtteranceMode::NonAssertoric,
-                    ),
-                }
-            }
+            Ask(goal) => WorldVerb::Ask {
+                proposal: speech(
+                    SpeechActIntent::Ask {
+                        kind: goal.kind,
+                        focus: (goal.kind != QuestionKind::HowKnow).then_some(goal.focus),
+                    },
+                    if goal.kind == QuestionKind::PolarYesNo {
+                        Ik3PolarQuestion
+                    } else {
+                        Ik2WhOrEmphasis
+                    },
+                    UtteranceMode::NonAssertoric,
+                ),
+            },
             Recite => {
                 let (seq, _) = self.verse?;
                 WorldVerb::Recite {
@@ -525,7 +547,11 @@ impl<P: CandidatePolicy> ResidentMind<P> {
                 },
                 deadline_bell: order.due_bell,
                 proposal: speech(
-                    SpeechActIntent::Pledge { promisor: order.courier_name, object: Some(LexicalEntity::ObjectKind(order.kind)), place: Some(LexicalEntity::PlaceKind(order.destination)) },
+                    SpeechActIntent::Pledge {
+                        promisor: order.courier_name,
+                        object: Some(LexicalEntity::ObjectKind(order.kind)),
+                        place: Some(LexicalEntity::PlaceKind(order.destination)),
+                    },
                     Ik1Declarative,
                     UtteranceMode::NonAssertoric,
                 ),
@@ -763,6 +789,13 @@ impl DutyPolicy {
 
     fn labor(&mut self, v: &ResidentView<'_>, slot: u64) -> Option<CandidateIntent> {
         use CandidateIntent::*;
+        // An inspection is a duty, not idle time left over after answering gossip.
+        if self.id == RES_SOFYA
+            && v.room == "контора"
+            && slot % self.routine.check_every == u64::from(self.id.0) % self.routine.check_every
+        {
+            return Some(Inspect(THING_SUMA, Some(THING_SEAL_LOUPE)));
+        }
         if self.id == RES_FYODOR && v.room == "контора" && self.job_stage < 3 {
             // A locksmith who needs cash tests the cashbox first. A resisted latch
             // leads him to the sealed mail instead, then to covering his tracks.
@@ -853,10 +886,7 @@ impl DutyPolicy {
             let claim = episode(ActionPredicate::BreakSeal, "печать", None);
             self.last_told = Some(claim.clone());
             self.last_told_step = Some(step);
-            return Some(Tell {
-                claim,
-                reply_to: None,
-            });
+            return Some(AnnounceDiscovery(claim));
         }
         let mut nearby: Vec<_> = v.heard.iter().rev().filter(|h| h.in_room).collect();
         nearby.sort_by_key(|h| h.source != Some(self.routine.answers_first));
@@ -932,12 +962,13 @@ impl DutyPolicy {
                 }
             }
         }
-        if v.neighbors.is_empty() {
-            return None;
-        }
-        if self.id == RES_TIKHON && self.performed != Some(day) && v.knows_verse {
+        // A storyteller needs an audience, not a name for every listener.
+        if self.id == RES_TIKHON && self.performed != Some(day) && v.knows_verse && v.in_company {
             self.performed = Some(day);
             return Some(Recite);
+        }
+        if v.neighbors.is_empty() {
+            return None;
         }
         if self.id == RES_FYODOR {
             return None;
@@ -1069,7 +1100,7 @@ mod tests {
     #[test]
     fn an_external_policy_cannot_turn_an_attempt_into_a_result_or_force_an_unprompted_lie() {
         let mut w = build_berezovka_world();
-        let mut mem = w.build_private_memory(RES_NIKITA);
+        let mut mem = PrivateMemory::from_endowment(&[], &w.residents[&RES_NIKITA].endowment);
         mem.protect_self = Some("Никита");
         let claim = episode(ActionPredicate::Open, "сундук", Some("Никита"));
         let mut mind = ResidentMind::new(
@@ -1088,18 +1119,46 @@ mod tests {
             },
         })
         .unwrap();
-        assert!(mind.step(&w.visible_percepts(RES_NIKITA)[mind.consumed()..], 1).is_none());
-        let q = synthesize_russian_lattice("кто откры́л сунду́к", DialectProfile::MoscowStandard, Ik2WhOrEmphasis, 26.);
-        w.hear_visitor(RES_NIKITA, q, VoiceCue { register: PitchRegister::Baritone, spectral_brightness: 120, direction: RelativeDirection::SameRoom, snr_db: 26. }).unwrap();
-        let turn = mind.step(&w.visible_percepts(RES_NIKITA)[mind.consumed()..], 2).unwrap();
+        assert!(mind
+            .step(&w.visible_percepts(RES_NIKITA)[mind.consumed()..], 1)
+            .is_none());
+        let q = synthesize_russian_lattice(
+            "кто откры́л сунду́к",
+            DialectProfile::MoscowStandard,
+            Ik2WhOrEmphasis,
+            26.,
+        );
+        w.hear_visitor(
+            RES_NIKITA,
+            q,
+            VoiceCue {
+                register: PitchRegister::Baritone,
+                spectral_brightness: 120,
+                direction: RelativeDirection::SameRoom,
+                snr_db: 26.,
+            },
+        )
+        .unwrap();
+        let turn = mind
+            .step(&w.visible_percepts(RES_NIKITA)[mind.consumed()..], 2)
+            .unwrap();
         let proposal = match turn {
             WorldVerb::Assert { proposal } => {
-                assert!(matches!(&proposal.mode, UtteranceMode::Lie(LieSpec { edit: LieEdit::FlipPolarity, motive: LieMotive::SelfProtection, anchor: Some(_), .. })));
+                assert!(matches!(
+                    &proposal.mode,
+                    UtteranceMode::Lie(LieSpec {
+                        edit: LieEdit::FlipPolarity,
+                        motive: LieMotive::SelfProtection,
+                        anchor: Some(_),
+                        ..
+                    })
+                ));
                 proposal
             }
             WorldVerb::Evade { proposal, .. } => proposal,
             other => panic!("unexpected answer {other:?}"),
         };
-        w.verify_utterance_for_resident(RES_NIKITA, &proposal).unwrap();
+        w.verify_utterance_for_resident(RES_NIKITA, &proposal)
+            .unwrap();
     }
 }

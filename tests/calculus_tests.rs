@@ -18,9 +18,14 @@ const LANDMARK: &str = "изразец";
 
 fn endowment() -> ResidentEndowment {
     ResidentEndowment {
-        acquaintances: [ANNA, BORIS, GUARD].map(|name| AcquaintancePrior {
-            name, typical_coat: "тулуп", stature: "средний", voice_register: PitchRegister::Baritone,
-        }).into(),
+        acquaintances: [ANNA, BORIS, GUARD]
+            .map(|name| AcquaintancePrior {
+                name,
+                typical_coat: "тулуп",
+                stature: "средний",
+                voice_register: PitchRegister::Baritone,
+            })
+            .into(),
         places: vec![ROOM],
         rooms: [(
             ROOM,

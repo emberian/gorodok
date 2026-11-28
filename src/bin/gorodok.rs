@@ -15,7 +15,7 @@ use gorodok::phoneme::{IntonationContour, PhonemeLattice};
 use gorodok::russian::ParseDistribution;
 use std::path::{Path, PathBuf};
 
-const HELP:&str="gorodok inspect-berezovka\ngorodok erasure-diff\ngorodok speak --models-dir DIR --to NAME --wav FILE [--out-wav FILE]\ngorodok synth-question --models-dir DIR --text TEXT --out FILE";
+const HELP: &str = "gorodok inspect-berezovka\ngorodok erasure-diff [--transcript A|B]\ngorodok speak [--models-dir DIR] --to NAME --wav FILE [--out-wav FILE]\ngorodok synth-question [--models-dir DIR] --text TEXT --out FILE";
 
 fn main() {
     if let Err(e) = run() {
@@ -30,14 +30,52 @@ fn run() -> AudioResult<()> {
     let allowed: &[&str] = match command.as_str() {
         "inspect-berezovka" if args.len() == 0 => {
             let world = build_inhabited_berezovka(WORLD_SEED_BEREZOVKA);
-            for p in world.residents.values() { println!("{}: {} · {} · {} percepts", p.id.0, p.name, p.role, world.visible_percepts(p.id).len()); }
+            println!(
+                "Берёзовка · {} residents · {} kopeks · {} wax units",
+                world.residents.len(),
+                world.ledger.current_silver_kopeks(),
+                world.ledger.current_wax_units()
+            );
+            for p in world.residents.values() {
+                let place = world
+                    .ledger
+                    .resident_place(p.id)
+                    .and_then(|id| world.ledger.place(id))
+                    .unwrap();
+                println!(
+                    "{}: {} · {} · {} · {} percepts",
+                    p.id.0,
+                    p.name,
+                    p.role,
+                    place.name,
+                    world.visible_percepts(p.id).len()
+                );
+            }
             return Ok(());
         }
         "--help" | "-h" => {
             println!("{HELP}");
             return Ok(());
         }
-        "erasure-diff" if args.len() == 0 => { print!("{}", report(&simulate(false), &simulate(true))); return Ok(()); }
+        "erasure-diff" => {
+            match args.collect::<Vec<_>>().as_slice() {
+                [] => print!("{}", report(&simulate(false), &simulate(true))),
+                [flag, world] if flag == "--transcript" && (world == "A" || world == "B") => {
+                    for ((step, _), line) in simulate(world == "B").lines {
+                        println!(
+                            "D{} {}  {}  «{}»  {}",
+                            step / 48 + 1,
+                            clock(step),
+                            line.who,
+                            line.words,
+                            line.why
+                        );
+                    }
+                }
+                _ => return Err(HELP.into()),
+            }
+            return Ok(());
+        }
         "speak" => &["--models-dir", "--to", "--wav", "--out-wav"],
         "synth-question" => &["--models-dir", "--text", "--out"],
         _ => return Err(HELP.into()),
@@ -250,8 +288,9 @@ fn proof(term: &EvidenceTerm, world: &World, actor: ResidentId) -> String {
         EvidenceTerm::Eyewitness { seq } => format!("saw {}", origin(world, actor, *seq)),
         EvidenceTerm::Testified { seq } => format!("heard {}", origin(world, actor, *seq)),
         EvidenceTerm::DubiousSurfaceFacet { seq } => format!("inspected #{}", seq.0),
-        EvidenceTerm::Deduced(gorodok::calculus::ProofTerm::PerceptLeaf(seq, _)) =>
-            format!("inspected wax and cord #{}", seq.0),
+        EvidenceTerm::Deduced(gorodok::calculus::ProofTerm::PerceptLeaf(seq, _)) => {
+            format!("inspected wax and cord #{}", seq.0)
+        }
         EvidenceTerm::Deduced(proof) => format!("{proof:?}"),
         EvidenceTerm::Discovery {
             prior_seq,
